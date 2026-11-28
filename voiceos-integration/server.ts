@@ -4,7 +4,13 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { TOOLS } from "./tools.mjs";
+import { watch } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { TOOLS as INITIAL_TOOLS } from "./tools.mjs";
+
+// The tool list reloads itself when tools.mjs changes, and VoiceOS is told to re-read it,
+// so new tools work without reconnecting the integration.
+let TOOLS = INITIAL_TOOLS;
 
 const APP_URL = (process.env.SPOKEN_URL || "http://localhost:4426").replace(/\/$/, "");
 const PROJECT_DIR = process.env.SPOKEN_DIR || "/Users/jimmyissa/Documents/terminal-x26";
@@ -40,7 +46,18 @@ async function callApp(op: string, args: Record<string, unknown>): Promise<Resul
 let queue: Promise<unknown> = Promise.resolve();
 const inOrder = <T>(fn: () => Promise<T>): Promise<T> => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
 
-const server = new Server({ name: "spoken", version: "0.2.0" }, { capabilities: { tools: {} } });
+const server = new Server({ name: "spoken", version: "0.3.0" }, { capabilities: { tools: { listChanged: true } } });
+
+let reloadTimer: ReturnType<typeof setTimeout> | undefined;
+watch(fileURLToPath(new URL("./tools.mjs", import.meta.url)), () => {
+  clearTimeout(reloadTimer);
+  reloadTimer = setTimeout(async () => {
+    try {
+      TOOLS = (await import(new URL(`./tools.mjs?v=${Date.now()}`, import.meta.url).href)).TOOLS;
+      await server.sendToolListChanged();
+    } catch { /* keep the previous list if the file is mid-edit */ }
+  }, 200);
+});
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: TOOLS.map(({ name, title, description, inputSchema }) => ({ name, title, description, inputSchema })),
