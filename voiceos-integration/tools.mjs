@@ -91,6 +91,11 @@ export const TOOLS = [
     } },
   },
   {
+    name: "spoken_set_animation", op: "set_animation", title: "Animations",
+    description: "Turn motion effects on the Spoken website on or off. subtle: sections fade in as visitors scroll, gentle hover effects. lively: sections glide in, the header photo slowly zooms with parallax, a banner scrolls like a ticker, photos zoom on hover. none: no effects. Use for \"make the site feel more alive\", \"add some animations\", \"tone it down\", \"stop the animations\".",
+    inputSchema: { type: "object", properties: { style: { type: "string", enum: ["none", "subtle", "lively"] } }, required: ["style"] },
+  },
+  {
     name: "spoken_move_section", op: "move_section", title: "Move a section",
     description: "Move a section of the Spoken website up, down, to the top or bottom, or before/after another section.",
     inputSchema: { type: "object", properties: {

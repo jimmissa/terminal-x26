@@ -60,21 +60,21 @@ function section(s, site) {
       </div></section>`;
     case "menu": return `<section ${attrs}><div class="wrap">
       <div class="head"><h2>${esc(s.heading)}</h2>${s.subheading ? `<p class="sub">${esc(s.subheading)}</p>` : ""}</div>
-      <div class="items">${(s.items || []).map((i) => `<div class="item"><div class="item-top"><span class="name">${esc(i.name)}</span><span class="dots"></span><span class="price">${esc(i.price)}</span></div>${i.description ? `<p class="desc">${esc(i.description)}</p>` : ""}</div>`).join("")}</div>
+      <div class="items">${(s.items || []).map((i, k) => `<div class="item" style="--i:${k}"><div class="item-top"><span class="name">${esc(i.name)}</span><span class="dots"></span><span class="price">${esc(i.price)}</span></div>${i.description ? `<p class="desc">${esc(i.description)}</p>` : ""}</div>`).join("")}</div>
       </div></section>`;
     case "gallery": return `<section ${attrs}><div class="wrap">
       <div class="head"><h2>${esc(s.heading)}</h2></div>
-      <div class="gal">${(s.images || []).slice(0, 6).map((id, k) => `<div class="g g${k}"><img src="${photo(id, 900)}" alt="" loading="lazy"></div>`).join("")}</div>
+      <div class="gal">${(s.images || []).slice(0, 6).map((id, k) => `<div class="g g${k}" style="--i:${k}"><img src="${photo(id, 900)}" alt="" loading="lazy"></div>`).join("")}</div>
       </div></section>`;
     case "testimonials": return `<section ${attrs}><div class="wrap">
       <div class="head"><h2>${esc(s.heading)}</h2></div>
-      <div class="quotes">${(s.items || []).map((q) => `<figure class="quote"><div class="stars">★★★★★</div><blockquote>“${esc(q.quote)}”</blockquote><figcaption>— ${esc(q.author)}</figcaption></figure>`).join("")}</div>
+      <div class="quotes">${(s.items || []).map((q, k) => `<figure class="quote" style="--i:${k}"><div class="stars">★★★★★</div><blockquote>“${esc(q.quote)}”</blockquote><figcaption>— ${esc(q.author)}</figcaption></figure>`).join("")}</div>
       </div></section>`;
     case "hours": {
       const today = DAYS[(new Date().getDay() + 6) % 7][0];
       return `<section ${attrs}><div class="wrap narrow-wrap">
       <div class="head"><h2>${esc(s.heading)}</h2></div>
-        <table class="hours">${DAYS.map(([k, d]) => `<tr class="${k === today ? "today" : ""}"><td>${d}${k === today ? ' <span class="today-tag">Today</span>' : ""}</td><td>${esc(b.hours?.[k] || "—")}</td></tr>`).join("")}</table>
+        <table class="hours">${DAYS.map(([k, d], n) => `<tr style="--i:${n}" class="${k === today ? "today" : ""}"><td>${d}${k === today ? ' <span class="today-tag">Today</span>' : ""}</td><td>${esc(b.hours?.[k] || "—")}</td></tr>`).join("")}</table>
       </div></section>`;
     }
     case "map": {
@@ -102,7 +102,7 @@ export function renderBody(site) {
   const b = site.business;
   const navLinks = site.sections.filter((s) => s.type in NAV).map((s) => `<a href="#${s.type}">${esc(NAV[s.type] || (s.heading && s.heading.length <= 14 ? s.heading : "Menu"))}</a>`).join("");
   const cta = site.sections.find((s) => s.type === "hero")?.button;
-  return `<div class="site theme-${esc(site.theme)}" style="${themeVars(site.theme, site.colors)}">
+  return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}" style="${themeVars(site.theme, site.colors)}">
   <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${cta ? `<a class="btn small" href="#contact">${esc(cta)}</a>` : ""}</div></header>
   ${site.sections.map((s) => section(s, site)).join("\n")}
   ${site.sections.some((s) => s.type === "call") && b.phone ? `<a class="float-call" href="tel:${esc(b.phone.replace(/[^+\d]/g, ""))}">📞 Call now</a>` : ""}
@@ -206,6 +206,25 @@ export const SITE_CSS = `
  .site .s{padding:64px 0}
 }
 .site.narrow .map-grid{grid-template-columns:1fr}
+/* ---- Site effects, chosen by voice: none / subtle / lively ---- */
+.site.anim-subtle .item,.site.anim-lively .item,.site.anim-subtle .quote,.site.anim-lively .quote{transition:transform .3s,box-shadow .3s}
+.site.anim-subtle .item:hover,.site.anim-lively .item:hover{transform:translateY(-3px)}
+.site.anim-subtle .quote:hover,.site.anim-lively .quote:hover{transform:translateY(-5px) rotate(0);box-shadow:0 18px 40px -20px rgba(0,0,0,.35)}
+.site.anim-subtle .btn:hover,.site.anim-lively .btn:hover{box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 25%,transparent),0 12px 28px -10px var(--accent)}
+.site.reveal .s>.wrap{transition:opacity .8s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
+.site.reveal .s:not(.s-hero):not(.in)>.wrap{opacity:0;transform:translateY(28px)}
+.site.anim-lively.reveal .s:not(.s-hero):not(.in)>.wrap{transform:translateY(70px) scale(.97)}
+.site.reveal .s.in.instant>.wrap{transition:none}
+.site.anim-lively .hero-bg{animation:kenburns 16s ease-in-out infinite alternate}
+@keyframes kenburns{from{transform:scale(1.04)}to{transform:scale(1.18) translate(-2%,-1.5%)}}
+.site.anim-lively .s-hero .hero-inner>*{animation:heroUp 1s cubic-bezier(.2,.8,.2,1) both}
+.site.anim-lively .s-hero .hero-inner>:nth-child(2){animation-delay:.12s}.site.anim-lively .s-hero .hero-inner>:nth-child(3){animation-delay:.24s}.site.anim-lively .s-hero .hero-inner>:nth-child(4){animation-delay:.36s}
+@keyframes heroUp{from{opacity:0;transform:translateY(30px)}}
+.site.anim-lively .s-announcement{overflow:hidden;white-space:nowrap}
+.site.anim-lively .s-announcement .wrap{max-width:none;padding:0}
+.site.anim-lively .s-announcement p{display:inline-block;padding-left:100%;animation:ticker 14s linear infinite}
+@keyframes ticker{to{transform:translateX(-100%)}}
+.site.anim-lively .g img{transition:transform .8s}.site.anim-lively .g:hover img{transform:scale(1.1) rotate(.5deg)}
 .site.narrow .about-grid,.site.narrow .hours-grid,.site.narrow .items{grid-template-columns:1fr;gap:32px}
 .site.narrow .nav nav{display:none}
 .site.narrow .gal{grid-template-columns:1fr 1fr;grid-auto-rows:160px}
@@ -213,10 +232,35 @@ export const SITE_CSS = `
 .site.narrow .s-hero h1{font-size:44px}
 `;
 
+// Scroll reveals and parallax for the "subtle" and "lively" effects. Runs in the editor (scrollRoot = the
+// preview pane) and on published pages (scrollRoot = null). `seen` keeps already-revealed sections still.
+export function activateAnimations(root, scrollRoot, seen) {
+  if (!root || !/anim-(subtle|lively)/.test(root.className)) return () => {};
+  root.classList.add("reveal");
+  const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add("in");
+    if (seen) seen.add(e.target.dataset.section);
+    io.unobserve(e.target);
+  }), { root: scrollRoot || null, threshold: 0.12 });
+  root.querySelectorAll(".s").forEach((sec) => {
+    if (seen && seen.has(sec.dataset.section)) sec.classList.add("in", "instant");
+    else io.observe(sec);
+  });
+  if (!root.classList.contains("anim-lively")) return () => io.disconnect();
+  const bg = root.querySelector(".hero-bg");
+  const target = scrollRoot || window;
+  const onScroll = () => { if (bg) bg.style.translate = `0 ${(scrollRoot ? scrollRoot.scrollTop : window.scrollY) * 0.35}px`; };
+  target.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  return () => { io.disconnect(); target.removeEventListener("scroll", onScroll); };
+}
+
 export function renderDocument(site) {
   const b = site.business;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(b.name)}</title><meta name="description" content="${esc(b.tagline || `${b.type} in ${b.city}`)}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${FONTS_URL}">
-<style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site)}</body></html>`;
+<style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site)}
+<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);</script></body></html>`;
 }

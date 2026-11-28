@@ -1,5 +1,5 @@
 // Live editor: listens for site changes from the server and redraws the preview instantly.
-import { renderBody, SITE_CSS, FONTS_URL, THEMES } from "/render.mjs";
+import { renderBody, SITE_CSS, FONTS_URL, THEMES, activateAnimations } from "/render.mjs";
 
 const $ = (id) => document.getElementById(id);
 const LIVE_ONLY = location.pathname === "/live";
@@ -15,18 +15,22 @@ let seenChange = null;
 const feed = [];
 
 const TIPS_EMPTY = ["I run a bakery in Mississauga called Rise & Crumb. Make me a website.", "Make me a website for my barbershop, Fade Street, in Toronto."];
-const TIPS = ["Add Google Maps — we're at 100 City Centre Drive", "Add a button so people can call us", "Add our menu", "Add our opening hours", "Add a photo gallery", "Make it navy with gold buttons", "Add a banner saying we're closed Monday", "Undo that", "Publish it"];
+const TIPS = ["Make the site feel more alive", "Add Google Maps — we're at 100 City Centre Drive", "Add a button so people can call us", "Add our menu", "Add our opening hours", "Add a photo gallery", "Make it navy with gold buttons", "Add a banner saying we're closed Monday", "Undo that", "Publish it"];
 
 async function op(name, args = {}) {
   const r = await fetch("/api/op", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: name, args }) }).then((r) => r.json());
   if (!r.ok) showToast(r.message, true);
 }
 
+let stopEffects = () => {};
+const revealed = new Set(); // sections already revealed, so redraws don't replay scroll reveals
 function draw() {
   $("empty").style.display = site ? "none" : "";
+  stopEffects();
   $("siteMount").innerHTML = site ? renderBody(site) : "";
   const root = $("siteMount").firstElementChild;
   if (root) root.classList.toggle("narrow", device === "phone");
+  stopEffects = activateAnimations(root, $("viewport"), revealed);
   $("url").textContent = site ? `spoken.site/${(site.published?.slug) || slug(site.business.name)}` : "spoken.site/your-business";
   $("tips").innerHTML = (site ? TIPS : TIPS_EMPTY).map((t) => `<div class="tip">“${t}”</div>`).join("");
   $("themes").innerHTML = Object.entries(THEMES).map(([k, t]) =>
@@ -61,6 +65,80 @@ function announce(change) {
     el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
   } else if (change.op === "create_site") $("viewport").scrollTo({ top: 0, behavior: "smooth" });
 }
+
+// ---- Build animations: how each voice change appears on screen ----
+const sectionEl = (id) => id && document.querySelector(`[data-section="${CSS.escape(id)}"]`);
+function typewrite(el, ms = 650) {
+  const full = el?.textContent;
+  if (!full) return;
+  el.textContent = "";
+  el.classList.add("typing");
+  const step = Math.max(10, ms / full.length);
+  let i = 0;
+  const t = setInterval(() => {
+    i += Math.max(1, Math.round(full.length / (ms / step)));
+    el.textContent = full.slice(0, i);
+    if (i >= full.length) { clearInterval(t); el.textContent = full; el.classList.remove("typing"); }
+  }, step);
+}
+function animateChange(change, prev) {
+  const el = sectionEl(change.sectionId);
+  const before = prev?.sections?.find((x) => x.id === change.sectionId);
+  const now = site?.sections?.find((x) => x.id === change.sectionId);
+  switch (change.op) {
+    case "create_site":
+      if (el) { el.classList.add("enter"); typewrite(el.querySelector("h1"), 700); setTimeout(() => typewrite(el.querySelector(".lead"), 600), 500); }
+      break;
+    case "add_section":
+      if (el) { el.classList.add("enter"); typewrite(el.querySelector("h2, .s-announcement p"), 500); }
+      break;
+    case "edit_section": case "update_business":
+      if (!el || !now) break;
+      if (before?.heading !== now.heading) typewrite(el.querySelector("h1, h2"));
+      if (before?.subheading !== now.subheading) typewrite(el.querySelector(".lead, .sub"));
+      if (before?.body !== now.body) el.querySelectorAll(".body p, .contact-card .sub").forEach((p) => typewrite(p, 900));
+      if (before?.text !== now.text) typewrite(el.querySelector(".s-announcement p"));
+      if (before?.button !== now.button) el.querySelectorAll(".btn").forEach((b) => b.classList.add("pop"));
+      break;
+    case "set_items": case "edit_item":
+      if (el) el.classList.add("enter-items");
+      break;
+    case "set_image":
+      if (el) el.classList.add("photo-in");
+      break;
+    case "set_animation":
+      revealed.clear(); stopEffects(); stopEffects = activateAnimations($("siteMount").firstElementChild, $("viewport"), revealed);
+      $("viewport").scrollTo({ top: 0, behavior: "smooth" });
+      break;
+    case "publish":
+      celebrate();
+      break;
+  }
+}
+
+// Publish: confetti, then a big QR code for the room to scan.
+function celebrate() {
+  const pub = site?.published;
+  if (!pub) return;
+  const box = document.createElement("div");
+  box.className = "confetti";
+  const colors = [getComputedStyle($("siteMount").firstElementChild || document.body).getPropertyValue("--accent") || "#8b7bff", "#8b7bff", "#ff7ab6", "#ffd166", "#3ddc97", "#4cc9f0"];
+  for (let i = 0; i < 140; i++) {
+    const c = document.createElement("i");
+    c.style.cssText = `left:${Math.random() * 100}%;background:${colors[i % colors.length]};--dx:${(Math.random() - 0.5) * 300}px;--r:${Math.random() * 720}deg;animation-delay:${Math.random() * 0.4}s;animation-duration:${1.6 + Math.random() * 1.4}s;width:${6 + Math.random() * 6}px;height:${8 + Math.random() * 10}px`;
+    box.append(c);
+  }
+  document.body.append(box);
+  setTimeout(() => box.remove(), 3500);
+  $("celeName").textContent = site.business.name;
+  $("celeUrl").textContent = pub.url.replace(/^https?:\/\//, "");
+  $("celeUrl").href = pub.url;
+  $("bigQr").innerHTML = "";
+  if (window.QRCode) new QRCode($("bigQr"), { text: pub.url, width: 260, height: 260, colorDark: "#0b0b10", colorLight: "#ffffff" });
+  setTimeout(() => $("celebrate").classList.add("show"), 700);
+}
+$("celebrate").addEventListener("click", () => $("celebrate").classList.remove("show"));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("celebrate").classList.remove("show"); });
 
 let toastTimer;
 function showToast(text, isError = false) {
@@ -132,9 +210,13 @@ function connect() {
   es.addEventListener("uploads", (e) => drawUploads(JSON.parse(e.data).uploads));
   es.onmessage = (e) => {
     const { site: next } = JSON.parse(e.data);
+    const prev = site;
+    const change = next?.lastChange;
+    const isNew = !!change && seenChange !== null && change.at !== seenChange;
+    const finish = () => { if (isNew) animateChange(change, prev); announce(change); };
     site = next;
-    draw();
-    announce(site?.lastChange);
+    if (isNew && change.themeChange && document.startViewTransition) document.startViewTransition(draw).updateCallbackDone.then(finish);
+    else { draw(); finish(); }
   };
 }
 
