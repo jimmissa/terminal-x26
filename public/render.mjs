@@ -117,13 +117,21 @@ function section(s, site) {
   }
 }
 
+// A banner with an end date hides itself once that date has passed ("2-for-1 until Sunday").
+// A plain date (2026-11-30) lasts through the end of that day, local time.
+export function bannerExpired(s, now = new Date()) {
+  if (s.type !== "announcement" || !s.until) return false;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s.until)) return now.toLocaleDateString("en-CA") > s.until;
+  return now.getTime() > Date.parse(s.until);
+}
+
 export function renderBody(site) {
   const b = site.business;
   const navLinks = site.sections.filter((s) => s.type in NAV).map((s) => `<a href="#${s.type}">${esc(NAV[s.type] || (s.heading && s.heading.length <= 14 ? s.heading : "Menu"))}</a>`).join("");
   const cta = site.sections.find((s) => s.type === "hero")?.button;
   return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}" style="${themeVars(site.theme, site.colors)}">
   <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${cta ? `<a class="btn small" href="#contact">${esc(cta)}</a>` : ""}</div></header>
-  ${site.sections.map((s) => section(s, site)).join("\n")}
+  ${site.sections.filter((s) => !bannerExpired(s)).map((s) => section(s, site)).join("\n")}
   ${site.sections.some((s) => s.type === "call") && b.phone ? `<a class="float-call" href="tel:${esc(b.phone.replace(/[^+\d]/g, ""))}">📞 Call now</a>` : ""}
   <footer class="foot"><div class="wrap foot-inner"><span class="logo">${esc(b.name)}</span>${b.address ? `<span>${esc(b.address)}</span>` : ""}<span>© ${new Date().getFullYear()} · Built by voice</span></div></footer>
 </div>`;
@@ -307,11 +315,62 @@ export function wireForms(root, apiBase = "") {
   }));
 }
 
-export function renderDocument(site) {
+// "9am – 5pm" -> ["09:00", "17:00"]; anything it can't read (e.g. "By appointment") -> null.
+function parseHours(v) {
+  const m = String(v || "").toLowerCase().match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*(?:–|—|-|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?/);
+  if (!m) return null;
+  // With no am/pm, opening is morning (12 = noon) and closing is afternoon/evening: "9 to 5" = 09:00–17:00.
+  const to24 = (h, min, ap) => { const x = (Number(h) % 12) + (ap.replace(/\./g, "") === "pm" ? 12 : 0); return x > 23 || Number(min || 0) > 59 ? null : `${String(x).padStart(2, "0")}:${min || "00"}`; };
+  const opens = to24(m[1], m[2], m[3] || (Number(m[1]) === 12 ? "pm" : "am"));
+  const closes = to24(m[4], m[5], m[6] || "pm");
+  return opens && closes ? [opens, closes] : null;
+}
+
+// What search engines and link previews read: description, social card, and a LocalBusiness record
+// (name, address, phone, hours) so the business can show up properly in Google Search and Maps.
+export function seoHead(site) {
   const b = site.business;
+  const origin = site.published?.url ? new URL(site.published.url).origin : "";
+  const abs = (u) => (!u ? "" : /^https?:/.test(u) ? u : origin + u);
+  const hero = site.sections.find((s) => s.type === "hero");
+  const image = abs(photo(hero?.poster || hero?.image, 1200));
+  const place = [b.type, b.city].filter(Boolean).join(" in ");
+  const desc = [b.tagline, place && `${b.name} — ${place}.`].filter(Boolean).join(" ").slice(0, 300);
+  const DAY = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+  const hours = Object.entries(b.hours || {}).map(([d, v]) => [DAY[d], parseHours(v)]).filter(([d, h]) => d && h)
+    .map(([d, [opens, closes]]) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: d, opens, closes }));
+  const menu = site.sections.find((s) => s.type === "menu");
+  const ld = {
+    "@context": "https://schema.org", "@type": "LocalBusiness", name: b.name, description: desc,
+    ...(site.published?.url ? { url: site.published.url } : {}), ...(image ? { image } : {}),
+    ...(b.phone ? { telephone: b.phone } : {}), ...(b.email ? { email: b.email } : {}),
+    ...(b.address || b.city ? { address: { "@type": "PostalAddress", ...(b.address ? { streetAddress: b.address } : {}), ...(b.city ? { addressLocality: b.city } : {}) } } : {}),
+    ...(hours.length ? { openingHoursSpecification: hours } : {}),
+    ...(menu?.items?.length ? { makesOffer: menu.items.slice(0, 20).map((i) => ({ "@type": "Offer", name: i.name, ...(i.description ? { description: i.description } : {}), ...(/\d/.test(i.price) ? { price: String(i.price).match(/\d+(?:\.\d+)?/)[0], priceCurrency: "CAD" } : {}) })) } : {}),
+  };
+  return `<title>${esc(b.name)}${place ? ` · ${esc(place)}` : ""}</title>
+<meta name="description" content="${esc(desc)}"><meta name="robots" content="index,follow">
+${site.published?.url ? `<link rel="canonical" href="${esc(site.published.url)}"><meta property="og:url" content="${esc(site.published.url)}">` : ""}
+<meta property="og:type" content="website"><meta property="og:site_name" content="${esc(b.name)}"><meta property="og:title" content="${esc(b.name)}"><meta property="og:description" content="${esc(desc)}">
+${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter:card" content="summary_large_image">` : ""}
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
+}
+
+// Counts taps on the call and directions buttons of a published page (for "how many people called this week?").
+function trackTaps(slug) {
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a");
+    if (!a) return;
+    const kind = a.href.startsWith("tel:") ? "call" : /google\.com\/maps\/dir/.test(a.href) ? "directions" : null;
+    if (kind) navigator.sendBeacon(`/api/track?e=${kind}&s=${encodeURIComponent(slug)}`);
+  }, true);
+}
+
+export function renderDocument(site) {
+  const slug = site.published?.slug || "";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(b.name)}</title><meta name="description" content="${esc(b.tagline || `${b.type} in ${b.city}`)}">
+${seoHead(site)}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${FONTS_URL}">
 <style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site)}
-<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(site.published?.slug || "")} || location.pathname.split("/").pop(), "");</script></body></html>`;
+<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(slug)} || location.pathname.split("/").pop(), "");(${trackTaps.toString()})(${JSON.stringify(slug)} || location.pathname.split("/").pop());</script></body></html>`;
 }

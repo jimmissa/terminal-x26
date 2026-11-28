@@ -6,7 +6,7 @@ import { TOOLS } from "./tools.mjs";
 const manifest = {
   schemaVersion: 1,
   id: "com.terminalx26.spoken",
-  version: "0.2.0",
+  version: "0.4.0",
   name: "Spoken",
   summary: "Build and edit your business website by voice, and watch it update live.",
   description: "Describe your business and Spoken builds its website. Then change anything by talking: text, prices, hours, photos, sections and the whole look. Every change appears instantly in the Spoken editor. Publish to get a shareable link.",

@@ -28,7 +28,7 @@ export const TOOLS = [
   },
   {
     name: "spoken_add_section", op: "add_section", title: "Add a section",
-    description: "Add a feature or section to the Spoken website: banner (one-line announcement bar like \"Closed Monday\"), about, menu (also services, pricing, classes), gallery, reviews, hours (opening hours table), map (Google Maps with directions), call (click-to-call button that dials the business), contact (phone and email card), form (contact form with name, email and message fields that send messages to the owner's inbox), or video (needs an uploaded video; prefer spoken_add_my_video). Pass phone/email/address if the user says them.",
+    description: "Add a feature or section to the Spoken website: banner (one-line announcement bar like \"Closed Monday\"), about, menu (also services, pricing, classes), gallery, reviews, hours (opening hours table), map (Google Maps with directions), call (click-to-call button that dials the business), contact (phone and email card), form (contact form with name, email and message fields that send messages to the owner's inbox), or video (needs an uploaded video; prefer spoken_add_my_video). Pass phone/email/address if the user says them. For a time-limited banner (\"2-for-1 croissants until Sunday\"), pass until so it takes itself down.",
     inputSchema: { type: "object", properties: {
       type: { type: "string", description: "announcement (banner), about, menu (services/pricing), gallery, testimonials (reviews), hours, map (Google Maps), call (click-to-call), form (contact form), contact, or hero." },
       phone: { type: "string", description: "Business phone number, if the user said it." },
@@ -39,6 +39,7 @@ export const TOOLS = [
       body: { type: "string", description: "Body text (for a banner, the announcement text). Write it in the business's voice." },
       items: { type: "array", description: "For menu/services: items with name, description, price. For reviews: quote and author.", items: { type: "object", properties: { name: { type: "string" }, description: { type: "string" }, price: { type: "string" }, quote: { type: "string" }, author: { type: "string" } } } },
       image_query: { type: "string", description: "For header/about: a photo subject like coffee, bread, flowers." },
+      until: { type: "string", description: "Banners only: when the banner should disappear on its own, as a date YYYY-MM-DD (shows through the end of that day) or an ISO date-time. Work out the real date from what the user says (\"until Sunday\", \"for the weekend\", \"this week only\")." },
     }, required: ["type"] },
   },
   {
@@ -48,12 +49,13 @@ export const TOOLS = [
   },
   {
     name: "spoken_edit_text", op: "edit_section", title: "Change text",
-    description: "Change the heading, subheading, body text or button label of one section of the Spoken website. Write new copy yourself when the user asks for a style (\"make the about section funnier\", \"shorter headline\").",
+    description: "Change the heading, subheading, body text or button label of one section of the Spoken website. Write new copy yourself when the user asks for a style (\"make the about section funnier\", \"shorter headline\"). Also changes when a banner ends (\"keep the sale banner up till next Friday\").",
     inputSchema: { type: "object", properties: {
       section: SECTION,
       heading: { type: "string" }, subheading: { type: "string" },
       body: { type: "string", description: "Body text; for a banner, the announcement text." },
       button: { type: "string", description: "Button label." },
+      until: { type: "string", description: "Banners only: new end date (YYYY-MM-DD or ISO date-time), or \"none\" to keep the banner up for good." },
     }, required: ["section"] },
   },
   {
@@ -74,6 +76,17 @@ export const TOOLS = [
       name: { type: "string" }, description: { type: "string" }, price: { type: "string" },
       remove: { type: "boolean", description: "true to delete the item." },
     }, required: ["item"] },
+  },
+  {
+    name: "spoken_adjust_prices", op: "adjust_prices", title: "Change many prices at once",
+    description: "Raise or lower many prices on the Spoken website in one go, in the menu/services list and/or the shop: \"raise all prices 5%\", \"take a dollar off every drink\", \"shop prices down 10% for the sale\". Labels without a number (\"MP\", \"Free\") are left alone; \"from $120\" or \"$40/wk\" keep their wording. For one item, use spoken_edit_item or spoken_edit_product instead.",
+    inputSchema: { type: "object", properties: {
+      percent: { type: "number", description: "Percent change: 5 for up 5%, -10 for down 10%." },
+      amount: { type: "string", description: "Instead of percent, a dollar change: \"1\" for $1 more, \"-0.50\" for 50 cents less." },
+      scope: { type: "string", enum: ["all", "menu", "shop"], description: "Which prices: all (default), only the menu/services list, or only shop products." },
+      items: { type: "array", items: { type: "string" }, description: "Only these items (words from their names, e.g. [\"latte\", \"flat white\"]). Omit for every item." },
+      round_to: { type: "number", description: "Round new prices to this step, e.g. 0.25 or 1. Default: to the cent." },
+    } },
   },
   {
     name: "spoken_set_theme", op: "set_theme", title: "Change the look",
@@ -211,6 +224,25 @@ export const TOOLS = [
     name: "spoken_list_versions", op: "list_versions", title: "List versions",
     description: "List the saved versions of the Spoken website (number, name, time).",
     inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "spoken_read_stats", op: "stats", title: "Visitor stats",
+    description: "How the published website is doing: visits, taps on the call button and taps on Get directions, for today, the last 7 days and all time, plus a per-day list. Use for \"how many people visited this week?\", \"did anyone call from the site?\", \"how's my website doing?\". Counts only start once the site is published.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "spoken_list_changes", op: "history", title: "Recent changes",
+    description: "List the most recent changes to the Spoken website, newest first, with when each was made and what changed (steps_back 0 is now). Use when the user asks what changed today, or before spoken_go_back if they describe a version by what it had (\"before we changed the colours\").",
+    inputSchema: { type: "object", properties: { limit: { type: "number", description: "How many versions, default 10." } } },
+  },
+  {
+    name: "spoken_go_back", op: "go_back", title: "Go back to an earlier version",
+    description: "Restore the whole Spoken website to how it looked at an earlier time or several changes ago: \"go back to how it looked this morning\", \"undo the last 3 changes\", \"go back 20 minutes\". Give exactly one of time, minutes_ago or steps_back. It can itself be undone with spoken_undo. For just the last change, use spoken_undo. For a version the owner saved by name or number (\"v2\", \"the airplane website\"), use spoken_open_version instead.",
+    inputSchema: { type: "object", properties: {
+      time: { type: "string", description: "ISO date-time to go back to, worked out from what the user said (\"this morning\" -> today 09:00 local, with the UTC offset)." },
+      minutes_ago: { type: "number" },
+      steps_back: { type: "number", description: "How many changes back (from spoken_list_changes)." },
+    } },
   },
   {
     name: "spoken_undo", op: "undo", title: "Undo",

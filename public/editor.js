@@ -132,7 +132,7 @@ function animateChange(change, prev) {
       if (before?.text !== now.text) typewrite(el.querySelector(".s-announcement p"));
       if (before?.button !== now.button) el.querySelectorAll(".btn").forEach((b) => b.classList.add("pop"));
       break;
-    case "set_items": case "edit_item":
+    case "set_items": case "edit_item": case "adjust_prices":
       if (el) el.classList.add("enter-items");
       break;
     case "set_image":

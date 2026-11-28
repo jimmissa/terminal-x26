@@ -75,6 +75,23 @@ async function callApp(op: string, args: Record<string, unknown>): Promise<Resul
       return { ok: true, message: list.length ? `${r.messages.length} message${r.messages.length === 1 ? "" : "s"}; newest from ${list[0].name}.` : "No messages yet.", site: { messages: list } };
     } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
   }
+  if (op === "stats") {
+    try {
+      const r = await fetch(`${APP_URL}/api/stats`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+      const n = (v: number, w: string) => `${v} ${w}${v === 1 ? "" : "s"}`;
+      const line = (x: { visits: number; calls: number; directions: number }) => `${n(x.visits, "visit")}, ${n(x.calls, "call tap")}, ${n(x.directions, "directions tap")}`;
+      const message = !r.published ? "The site isn't published yet, so there are no visitor stats. Say “publish it” to go live."
+        : `Today: ${line(r.today)}. Last 7 days: ${line(r.last_7_days)}.`;
+      return { ok: true, message, site: { today: r.today, last_7_days: r.last_7_days, all_time: r.all_time, by_day: r.by_day } };
+    } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
+  }
+  if (op === "history") {
+    try {
+      const r = await fetch(`${APP_URL}/api/history?limit=${Number(args.limit) || 10}`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+      const v = r.versions || [];
+      return { ok: true, message: v.length > 1 ? `${v.length - 1} earlier version${v.length === 2 ? "" : "s"}; the oldest shown is from ${String(v[v.length - 1].when).replace(/\.$/, "")}.` : "There are no earlier versions yet.", site: { versions: v } };
+    } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
+  }
   try {
     if (op === "show") {
       const r = await fetch(`${APP_URL}/api/site`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
@@ -91,7 +108,7 @@ async function callApp(op: string, args: Record<string, unknown>): Promise<Resul
     const ops = await import(`${PROJECT_DIR}/lib/ops.mjs`);
     try {
       if (op === "show") { const s = ops.describeSite(store.loadSite()); return { ok: true, message: "Read the site.", site: s }; }
-      const { site, change } = op === "undo" ? store.undo() : op === "publish" ? store.publish(APP_URL) : op === "start_over" ? store.startOver() : store.commit(op, args);
+      const { site, change } = op === "undo" ? store.undo() : op === "go_back" ? store.goBack(args) : op === "publish" ? store.publish(APP_URL) : op === "start_over" ? store.startOver() : store.commit(op, args);
       return { ok: true, message: `${change.summary} (the Spoken web app isn't running, so open it to see the change)`, site: site ? ops.describeSite(site) : { exists: false } };
     } catch (e) {
       return { ok: false, message: (e as Error).message };
@@ -103,7 +120,7 @@ async function callApp(op: string, args: Record<string, unknown>): Promise<Resul
 let queue: Promise<unknown> = Promise.resolve();
 const inOrder = <T>(fn: () => Promise<T>): Promise<T> => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
 
-const server = new Server({ name: "spoken", version: "0.3.0" }, { capabilities: { tools: { listChanged: true } } });
+const server = new Server({ name: "spoken", version: "0.4.0" }, { capabilities: { tools: { listChanged: true } } });
 
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
 watch(fileURLToPath(new URL("./tools.mjs", import.meta.url)), () => {

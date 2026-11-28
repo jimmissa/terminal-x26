@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage, saveVersion, loadVersion, deleteVersion, versionSummaries, deleteUpload } from "./lib/store.mjs";
+import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage, saveVersion, loadVersion, deleteVersion, versionSummaries, deleteUpload, listChanges, goBack, recordStat, readStats } from "./lib/store.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
 import { renderDocument, THEMES, themeVars, SITE_CSS, FONTS_URL } from "./public/render.mjs";
 import { renderCheckout, renderOrderPage } from "./public/shop.mjs";
@@ -23,6 +23,7 @@ const PORT = Number(process.env.PORT || 4426);
 const lanIp = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === "IPv4" && !i.internal)?.address || "localhost";
 const baseUrl = () => process.env.PUBLIC_URL || `http://${lanIp}:${PORT}`;
 const PUBLIC = path.join(ROOT, "public");
+const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget/i; // not counted as visits
 const TYPES = { ".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".avif": "image/avif", ".html": "text/html; charset=utf-8", ".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
 
 // Live updates: every open editor holds a Server-Sent Events stream. Any change to data/site.json
@@ -55,6 +56,7 @@ function runOp(op, args) {
   if (op === "start_over") return startOver();
   if (op === "load_version") return loadVersion(args?.version);
   if (op === "create_site" && loadSite()) { try { saveVersion(`Autosave: ${loadSite().business.name}`, { auto: true }); } catch { /* ignore */ } }
+  if (op === "go_back") return goBack(args || {});
   if (op === "reset") { reset(); return { site: null, change: { summary: "Cleared the site" } }; }
   return commit(op, args || {});
 }
@@ -131,6 +133,17 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ok: true, message: "Thanks! Your message was sent." });
       } catch (e) { if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message }); throw e; }
     }
+    if (p === "/api/history" && req.method === "GET") return send(res, 200, { versions: listChanges(url.searchParams.get("limit")) });
+    // Visitor stats for the published page. Taps on call/directions buttons arrive as beacons from the page.
+    if (p === "/api/track" && req.method === "POST") {
+      if (!BOT.test(req.headers["user-agent"] || "")) recordStat(url.searchParams.get("s"), url.searchParams.get("e"));
+      return send(res, 204, "");
+    }
+    if (p === "/api/stats" && req.method === "GET") {
+      const cur = loadSite();
+      const slug = url.searchParams.get("slug") || cur?.published?.slug || (cur ? slugify(cur.business.name) : "");
+      return send(res, 200, { slug, published: !!cur?.published, ...readStats(slug) });
+    }
     if (p === "/api/site") return send(res, 200, { site: loadSite(), summary: describeSite(loadSite()), baseUrl: baseUrl() });
     if (p === "/api/versions") return send(res, 200, { versions: versionSummaries() });
     if (p === "/api/op" && req.method === "POST") {
@@ -190,6 +203,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p.startsWith("/s/")) {
       const site = loadPublished(p.slice(3));
+      if (site && !BOT.test(req.headers["user-agent"] || "")) recordStat(site.published?.slug || p.slice(3), "view");
       return site ? send(res, 200, renderDocument(site), TYPES[".html"]) : send(res, 404, "Not published yet.", "text/plain");
     }
     // Static files from public/ ("/" is the editor; "/live" is the same app without the editor chrome).

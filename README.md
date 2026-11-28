@@ -24,7 +24,7 @@ If you change `voiceos-integration/tools.mjs`, run `node build-manifest.mjs` and
 ## How it works
 
 ```
-VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.ts (MCP, 14 tools)
+VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.ts (MCP, 29 tools)
                                               │ POST /api/op
                                               ▼
                                     server.mjs ── lib/ops.mjs (every edit) ── data/site.json (+ history for undo)
@@ -38,6 +38,12 @@ VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.t
 - `lib/photos.mjs` — 42 hand-checked Unsplash photos, searched by keyword.
 - Own photos: drag onto the header/About/Gallery in the editor, drop on the "Your photos" panel, or say "use the newest photo in my Downloads for the header" (`spoken_add_my_photo`). For that voice route the VoiceOS tool server (running on the owner's Mac) reads the file and uploads it to the web app — the web app never reads the owner's disk, so it can be hosted anywhere. A gallery/About section is created if missing. Stored in `data/uploads/`; iPhone HEIC is converted to JPG with macOS `sips` (server-side; a hosted Linux server would need another converter).
 - `public/render.mjs` — site JSON → HTML; 7 themes (warm, fresh, bold, elegant, playful, minimal, ocean). Shared by the editor and published pages.
+- Owner tools by voice:
+  - **Bulk prices**: "raise all prices 5%", "take a dollar off every drink", "shop prices down 10%" (`spoken_adjust_prices`). Keeps labels like "from $120" and "$40/wk"; leaves "MP" and "Free" alone.
+  - **Banners that end on their own**: "2-for-1 croissants until Sunday" (`until` on `spoken_add_section` / `spoken_edit_text`). The banner hides itself after that day, on the editor and the published page.
+  - **Go back in time**: "go back to how it looked this morning", "undo the last 3 changes" (`spoken_go_back`, `spoken_list_changes`; separate from named saves like "v2"). Keeps the last 200 versions; "undo" reverses a go-back.
+  - **Visitor stats**: "how many people visited this week? did anyone call?" (`spoken_read_stats`). Counts visits to the published page plus taps on the call and Get directions buttons, per day, in `data/stats.json`. Bots and curl aren't counted.
+  - **Google-ready pages**: every published page gets a search description, a link-preview card (title, description, header photo) and a schema.org LocalBusiness record with address, phone, opening hours and menu prices, so it can show up properly in Google Search and Maps.
 - VoiceOS's own AI writes the copy and fills the tool arguments, so Spoken needs no LLM API key.
 
 ## Test without VoiceOS
