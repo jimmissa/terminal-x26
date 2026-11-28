@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage, saveVersion, loadVersion, deleteVersion, versionSummaries, deleteUpload } from "./lib/store.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
+import { showOptions, chooseOption, closeOptions, loadOptions, publicOptions } from "./lib/options.mjs";
 import { renderDocument, THEMES, themeVars, SITE_CSS, FONTS_URL } from "./public/render.mjs";
 import { renderCheckout, renderOrderPage } from "./public/shop.mjs";
 import { createOrder, listOrders, getOrder, emailHtmlFor } from "./lib/orders.mjs";
@@ -28,6 +29,7 @@ const TYPES = { ".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg"
 // Live updates: every open editor holds a Server-Sent Events stream. Any change to data/site.json
 // (from this server or from the VoiceOS integration writing the file directly) is pushed to all of them.
 const clients = new Set();
+const pushOptions = () => { const data = JSON.stringify({ options: publicOptions() }); for (const c of clients) c.write(`event: options\ndata: ${data}\n\n`); };
 const pushVersions = () => { const data = JSON.stringify({ versions: versionSummaries() }); for (const c of clients) c.write(`event: versions\ndata: ${data}\n\n`); };
 // Changes whenever the server restarts with updated files, so open editors know to reload.
 const VERSION = String(Math.max(...fs.readdirSync(path.join(ROOT, "public")).map((f) => fs.statSync(path.join(ROOT, "public", f)).mtimeMs)));
@@ -75,6 +77,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "access-control-allow-origin": "*" });
       res.write(`event: version\ndata: ${JSON.stringify({ version: VERSION })}\n\n`);
       res.write(`data: ${JSON.stringify({ site: loadSite() })}\n\n`);
+      if (loadOptions()) res.write(`event: options\ndata: ${JSON.stringify({ options: publicOptions() })}\n\n`);
       res._local = isLocal(req);
       clients.add(res);
       req.on("close", () => clients.delete(res));
@@ -159,7 +162,21 @@ const server = http.createServer(async (req, res) => {
           pushVersions();
           return send(res, 200, { ok: true, message: `Deleted v${v.n} “${v.name}”` });
         }
+        // Try options: side-by-side previews; nothing changes until one is picked.
+        if (op === "show_options") {
+          const r = showOptions(args || {});
+          pushOptions();
+          return send(res, 200, { ok: true, message: r.summary, options: r.items.map(({ n, label }) => ({ n, label })) });
+        }
+        if (op === "choose_option") {
+          const r = chooseOption(args?.choice);
+          pushOptions();
+          if (r.site) broadcast();
+          return send(res, 200, { ok: true, message: r.summary, ...(r.site ? { change: r.change, site: describeSite(r.site) } : {}) });
+        }
         const { site, change } = runOp(op, args);
+        // Any other change closes open options, so stale previews don't linger.
+        if (loadOptions()) { closeOptions(); pushOptions(); }
         broadcast();
         if (["start_over", "create_site", "load_version"].includes(op)) pushVersions();
         return send(res, 200, { ok: true, message: change.summary, change, site: site ? describeSite(site) : { exists: false } });

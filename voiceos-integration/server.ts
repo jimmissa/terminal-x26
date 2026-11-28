@@ -87,6 +87,7 @@ async function callApp(op: string, args: Record<string, unknown>): Promise<Resul
     return (await r.json()) as Result;
   } catch {
     // Web app not reachable: apply the change to the site file directly.
+    if (op === "show_options" || op === "choose_option") return { ok: false, message: "Options need the Spoken web app running. Start it with npm start." };
     const store = await import(`${PROJECT_DIR}/lib/store.mjs`);
     const ops = await import(`${PROJECT_DIR}/lib/ops.mjs`);
     try {
