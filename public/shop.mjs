@@ -203,7 +203,7 @@ export function orderEmailHtml(site, order, accent = "#c2410c") {
   return `<!doctype html><html><body style="margin:0;background:#f4f4f6;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1a1a1f">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f6;padding:32px 12px"><tr><td align="center">
   <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:16px;overflow:hidden">
-    <tr><td style="background:${accent};color:#fff;padding:28px 32px"><div style="font-size:14px;opacity:.85">${esc(b.name)}</div><div style="font-size:26px;font-weight:800;margin-top:6px">Order confirmed ✓</div></td></tr>
+    <tr><td style="background:${accent};color:${(() => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(String(accent).slice(i, i + 2), 16) / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55 ? "#111" : "#fff"; })()};padding:28px 32px"><div style="font-size:14px;opacity:.85">${esc(b.name)}</div><div style="font-size:26px;font-weight:800;margin-top:6px">Order confirmed ✓</div></td></tr>
     <tr><td style="padding:28px 32px">
       <p style="margin:0 0 14px;font-size:16px">Hi ${esc(order.customer.name.split(" ")[0])}, thanks for your order! Here's your receipt.</p>
       <p style="margin:0 0 18px;color:#666;font-size:14px">Order <strong>${esc(order.id)}</strong> · ${new Date(order.at).toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" })}</p>

@@ -125,7 +125,11 @@ function ctaHref(site) {
 
 export function renderBody(site) {
   const b = site.business;
-  const navLinks = site.sections.filter((s) => s.type in NAV).map((s) => `<a href="#${s.type}">${esc(NAV[s.type] || (s.heading && s.heading.length <= 14 ? s.heading : "Menu"))}</a>`).join("");
+  const seenNav = new Set();
+  const navLinks = site.sections.filter((s) => s.type in NAV)
+    .map((s) => ({ type: s.type, label: NAV[s.type] || (s.heading && s.heading.length <= 14 ? s.heading : "Menu") }))
+    .filter((l) => !seenNav.has(l.label) && seenNav.add(l.label)).slice(0, 6)
+    .map((l) => `<a href="#${l.type}">${esc(l.label)}</a>`).join("");
   const cta = site.sections.find((s) => s.type === "hero")?.button;
   return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}" style="${themeVars(site.theme, site.colors)}">
   <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${cta && ctaHref(site) ? `<a class="btn small" href="${ctaHref(site)}">${esc(cta)}</a>` : ""}</div></header>
@@ -152,7 +156,8 @@ export const SITE_CSS = `
 .site .btn:hover{transform:translateY(-2px);box-shadow:0 10px 24px -10px var(--accent)}
 .site .btn.small{padding:9px 18px;font-size:14px}
 .site .nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.site .nav-inner{display:flex;align-items:center;gap:28px;height:68px}
+.site .nav-inner{display:flex;align-items:center;gap:28px;min-height:68px}
+.site .nav .logo,.site .nav nav a,.site .nav .btn{white-space:nowrap}
 .site .nav .logo{font-size:22px;margin-right:auto}
 .site .nav nav{display:flex;gap:22px;font-size:15px;color:var(--muted)}
 .site .nav nav a:hover{color:var(--text)}
@@ -178,6 +183,10 @@ export const SITE_CSS = `
 .site .gal{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:220px;gap:14px}
 .site .g{border-radius:var(--radius);overflow:hidden}
 .site .g0{grid-row:span 2}
+.site .gal:has(> .g:only-child){grid-template-columns:minmax(0,720px);justify-content:center;grid-auto-rows:420px}
+.site .gal:has(> .g:only-child) .g0{grid-row:auto}
+.site .gal:has(> .g:nth-child(2):last-child){grid-template-columns:1fr 1fr;grid-auto-rows:340px}
+.site .gal:has(> .g:nth-child(2):last-child) .g0{grid-row:auto}
 .site .g img{transition:transform .6s}
 .site .g:hover img{transform:scale(1.05)}
 .site .s-testimonials{background:var(--soft)}
@@ -243,8 +252,10 @@ ${SHOP_CSS}
  .site .about-grid,.site .hours-grid,.site .items,.site .map-grid,.site .form-wrap{grid-template-columns:1fr;gap:32px}
  .site .site-form{grid-template-columns:1fr}
  .site .nav nav{display:none}
+ .site .nav .btn.small{display:none}
  .site .gal{grid-template-columns:1fr 1fr;grid-auto-rows:160px}
- .site .s{padding:64px 0}
+ .site .s:not(.s-hero):not(.s-announcement):not(.s-call):not(.s-scene){padding:64px 0}
+ .site .s-call{padding:40px 0}
 }
 .site.narrow .map-grid,.site.narrow .form-wrap,.site.narrow .site-form{grid-template-columns:1fr}
 /* ---- Site effects, chosen by voice: none / subtle / lively ---- */
@@ -268,8 +279,10 @@ ${SHOP_CSS}
 .site.anim-lively .g img{transition:transform .8s}.site.anim-lively .g:hover img{transform:scale(1.1) rotate(.5deg)}
 .site.narrow .about-grid,.site.narrow .hours-grid,.site.narrow .items{grid-template-columns:1fr;gap:32px}
 .site.narrow .nav nav{display:none}
+.site.narrow .nav .btn.small{display:none}
 .site.narrow .gal{grid-template-columns:1fr 1fr;grid-auto-rows:160px}
-.site.narrow .s{padding:56px 0}
+.site.narrow .s:not(.s-hero):not(.s-announcement):not(.s-call):not(.s-scene){padding:56px 0}
+.site.narrow .s-call{padding:40px 0}
 .site.narrow .s-hero h1{font-size:44px}
 `;
 

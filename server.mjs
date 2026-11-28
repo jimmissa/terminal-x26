@@ -56,18 +56,26 @@ function runOp(op, args) {
   if (op === "load_version") return loadVersion(args?.version);
   if (op === "create_site" && loadSite()) { try { saveVersion(`Autosave: ${loadSite().business.name}`, { auto: true }); } catch { /* ignore */ } }
   if (op === "reset") { reset(); return { site: null, change: { summary: "Cleared the site" } }; }
+  if (op === "set_colors") { const cur = loadSite(); args = { ...(args || {}), theme_accent: cur && THEMES[cur.theme]?.accent }; }
   return commit(op, args || {});
 }
+
+// Editing is only allowed from this computer (the editor and the VoiceOS tools run here).
+// Visitors on other devices can still view sites, check out and send messages.
+const isLocal = (req) => ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress) && !req.headers["x-forwarded-for"];
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const p = url.pathname;
   try {
     if (req.method === "OPTIONS") return send(res, 204, "");
+    if (!isLocal(req) && (p === "/api/op" || p === "/api/upload" || (p.startsWith("/api/uploads/") && req.method === "DELETE") || p === "/" || ((p === "/api/orders" || p === "/api/messages") && req.method === "GET")))
+      return send(res, 403, p === "/" ? "The editor is only available on the owner's computer. Open the published site link instead." : { ok: false, message: "Editing is only allowed from the owner's computer." }, p === "/" ? "text/plain" : "application/json");
     if (p === "/api/events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "access-control-allow-origin": "*" });
       res.write(`event: version\ndata: ${JSON.stringify({ version: VERSION })}\n\n`);
       res.write(`data: ${JSON.stringify({ site: loadSite() })}\n\n`);
+      res._local = isLocal(req);
       clients.add(res);
       req.on("close", () => clients.delete(res));
       return;
@@ -127,7 +135,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/messages" && req.method === "POST") {
       try {
         const m = addMessage(await readBody(req));
-        for (const c of clients) c.write(`event: inbox\ndata: ${JSON.stringify(m)}\n\n`);
+        for (const c of clients) if (c._local) c.write(`event: inbox\ndata: ${JSON.stringify(m)}\n\n`);
         return send(res, 200, { ok: true, message: "Thanks! Your message was sent." });
       } catch (e) { if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message }); throw e; }
     }
@@ -187,7 +195,7 @@ const server = http.createServer(async (req, res) => {
       try {
         if (!site) throw new OpError("This shop isn't available.");
         const order = await createOrder(site, body);
-        for (const c of clients) c.write(`event: order\ndata: ${JSON.stringify(order)}\n\n`);
+        for (const c of clients) if (c._local) c.write(`event: order\ndata: ${JSON.stringify(order)}\n\n`);
         return send(res, 200, { ok: true, order: { id: order.id, total: order.total, email: order.email.status } });
       } catch (e) { if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message }); throw e; }
     }

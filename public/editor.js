@@ -80,7 +80,7 @@ function suggestions() {
   return { top: all.slice(0, 3), more: [...all.slice(3), "Save this version as Version A", "Go back to v1", "Any new orders?", "Do I have any new messages?", "Undo that", "Start over"] };
 }
 
-const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const slug = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "site";
 
 function announce(change) {
   if (!change) { if (seenChange === null) seenChange = ""; return; } // opened on an empty site: the first change should show
@@ -306,7 +306,7 @@ function drawOrders(fresh) {
     <span class="o-who">${escapeHtml(o.customer.name)} · ${o.lines.map((l) => `${l.qty}× ${escapeHtml(l.name)}`).join(", ")}</span>
     <a href="/order/${o.id}/email" target="_blank">${o.email.status === "sent" ? "✉️ Email sent" : o.email.status === "failed" ? "⚠️ Email failed — view" : "✉️ View email"}</a></li>`).join("");
 }
-fetch("/api/orders").then((r) => r.json()).then((r) => { orders = r.orders; drawOrders(false); });
+fetch("/api/orders").then((r) => r.json()).then((r) => { orders = r.orders || []; drawOrders(false); }).catch(() => {});
 
 // ---- Inbox: contact-form messages, live ----
 let messages = [];
@@ -315,7 +315,7 @@ function drawInbox(fresh) {
   $("inboxCount").textContent = messages.length;
   $("inbox").innerHTML = messages.slice(0, 6).map((m, i) => `<li class="${i === 0 && fresh ? "new" : ""}"><div class="m-top"><strong>${escapeHtml(m.name)}</strong><time>${new Date(m.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time></div><a href="mailto:${escapeHtml(m.email)}">${escapeHtml(m.email)}</a><p>${escapeHtml(m.message)}</p></li>`).join("");
 }
-fetch("/api/messages").then((r) => r.json()).then((r) => { messages = r.messages; drawInbox(false); });
+fetch("/api/messages").then((r) => r.json()).then((r) => { messages = r.messages || []; drawInbox(false); }).catch(() => {});
 
 function connect() {
   const es = new EventSource("/api/events");
