@@ -41,7 +41,7 @@ function broadcast() {
 }
 let timer;
 fs.watch(DATA, (_e, file) => { if (file === "site.json") { clearTimeout(timer); timer = setTimeout(broadcast, 30); } });
-setInterval(() => { for (const res of clients) res.write(": ping\n\n"); }, 15000);
+setInterval(() => { for (const res of clients) res.write("event: ping\ndata: {}\n\n"); }, 15000);
 
 const send = (res, code, body, type = "application/json") => {
   res.writeHead(code, { "content-type": type, "access-control-allow-origin": "*", "cache-control": "no-store" });

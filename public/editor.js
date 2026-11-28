@@ -326,10 +326,19 @@ function drawInbox(fresh) {
 }
 fetch("/api/messages").then((r) => r.json()).then((r) => { messages = r.messages || []; drawInbox(false); }).catch(() => {});
 
+// Live connection. Safari (and Firefox) give up for good if the server is briefly down, e.g. during an
+// update, so reconnect ourselves, and also if nothing (not even the 15 s ping) arrives for 40 s.
+let es, lastBeat = Date.now(), retryTimer;
+function reconnectSoon() {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => { try { es?.close(); } catch {} connect(); }, 1500);
+}
+setInterval(() => { if (Date.now() - lastBeat > 40000) { lastBeat = Date.now(); reconnectSoon(); } }, 5000);
 function connect() {
-  const es = new EventSource("/api/events");
-  es.onopen = () => { $("dot").className = "dot on"; $("statusText").textContent = "Live · editor connected"; };
-  es.onerror = () => { $("dot").className = "dot off"; $("statusText").textContent = "Reconnecting…"; };
+  es = new EventSource("/api/events");
+  es.onopen = () => { lastBeat = Date.now(); $("dot").className = "dot on"; $("statusText").textContent = "Live · editor connected"; };
+  es.onerror = () => { $("dot").className = "dot off"; $("statusText").textContent = "Reconnecting…"; if (es.readyState === EventSource.CLOSED) reconnectSoon(); };
+  es.addEventListener("ping", () => { lastBeat = Date.now(); });
   es.addEventListener("version", (e) => {
     const v = JSON.parse(e.data).version;
     if (window.__spokenVersion && window.__spokenVersion !== v) location.reload();
@@ -350,6 +359,7 @@ function connect() {
   });
   es.addEventListener("uploads", (e) => drawUploads(JSON.parse(e.data).uploads));
   es.onmessage = (e) => {
+    lastBeat = Date.now();
     const { site: next } = JSON.parse(e.data);
     const prev = site;
     if (!next && prev && seenChange !== null) { feed.unshift({ text: "Started over: blank canvas", at: new Date() }); site = null; draw(); drawFeed(); showToast("Started over: blank canvas"); return; }
