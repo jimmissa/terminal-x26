@@ -7,7 +7,7 @@ const THEME_ENUM = ["warm", "fresh", "bold", "elegant", "playful", "minimal", "o
 export const TOOLS = [
   {
     name: "spoken_create_site", op: "create_site", title: "Build a new website",
-    description: "Start a brand-new small-business website in Spoken from a description of the business. It starts as a blank canvas with just a header (name, tagline, photo); everything else is added by voice afterwards. Use when the user describes their business and asks for a website (\"I run a bakery in Mississauga called Rise & Crumb, make me a site\"). Replaces any current site.",
+    description: "Start a brand-new small-business website in Spoken from a description of the business. It starts as a blank canvas with just a header (name, tagline, photo); everything else is added by voice afterwards. Use when the user describes their business and asks for a website (\"I run a bakery in Mississauga called Rise & Crumb, make me a site\"). Replaces any current site. Every Spoken result includes next_step: the next basic the site is missing (phone, address, hours, what they sell…) and the question to ask. Guide the owner through it one question at a time.",
     inputSchema: { type: "object", properties: {
       business_name: { type: "string", description: "The business name exactly as the user said it. If they didn't name it, invent a short, warm name." },
       business_type: { type: "string", description: "What the business is, in 1-3 words: bakery, cafe, barbershop, yoga studio, dental clinic, florist..." },
@@ -219,6 +219,11 @@ export const TOOLS = [
     name: "spoken_list_versions", op: "list_versions", title: "List versions",
     description: "List the saved versions of the Spoken website (number, name, time).",
     inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "spoken_skip_setup", op: "skip_setup", title: "Skip a setup step",
+    description: "Stop asking about one of the Spoken website's setup basics, when the owner doesn't have it or doesn't want it (\"we don't have a shop address, we're online only\", \"no reviews yet\", \"skip that\"). Use the step name from next_step.",
+    inputSchema: { type: "object", properties: { step: { type: "string", enum: ["phone", "address", "hours", "offer", "email", "about"] } }, required: ["step"] },
   },
   {
     name: "spoken_undo", op: "undo", title: "Undo",

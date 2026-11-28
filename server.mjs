@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage, saveVersion, loadVersion, deleteVersion, versionSummaries, deleteUpload } from "./lib/store.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
+import { nextStep } from "./public/setup.mjs";
 import { renderDocument, THEMES, themeVars, SITE_CSS, FONTS_URL } from "./public/render.mjs";
 import { renderCheckout, renderOrderPage } from "./public/shop.mjs";
 import { createOrder, listOrders, getOrder, emailHtmlFor } from "./lib/orders.mjs";
@@ -162,7 +163,8 @@ const server = http.createServer(async (req, res) => {
         const { site, change } = runOp(op, args);
         broadcast();
         if (["start_over", "create_site", "load_version"].includes(op)) pushVersions();
-        return send(res, 200, { ok: true, message: change.summary, change, site: site ? describeSite(site) : { exists: false } });
+        // next_step tells the voice assistant what to ask the owner next (guided setup).
+        return send(res, 200, { ok: true, message: change.summary, change, ...(site ? { next_step: nextStep(site) } : {}), site: site ? describeSite(site) : { exists: false } });
       } catch (e) {
         if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message });
         throw e;
