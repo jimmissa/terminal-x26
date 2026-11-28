@@ -248,7 +248,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/s/")) {
       const site = loadPublished(p.slice(3));
       if (site && !BOT.test(req.headers["user-agent"] || "")) recordStat(site.published?.slug || p.slice(3), "view");
-      return site ? send(res, 200, renderDocument(site, url.searchParams.get("lang")), TYPES[".html"]) : send(res, 404, "Not published yet.", "text/plain");
+      return site ? send(res, 200, renderDocument(site, url.searchParams.get("lang"), url.searchParams.get("page")), TYPES[".html"]) : send(res, 404, "Not published yet.", "text/plain");
     }
     // Static files from public/ ("/" is the editor; "/live" is the same app without the editor chrome).
     const file = p === "/" || p === "/live" ? "index.html" : p.slice(1);

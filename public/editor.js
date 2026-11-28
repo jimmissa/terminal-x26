@@ -10,6 +10,7 @@ style.textContent = SITE_CSS;
 document.head.append(style);
 
 let site = null;
+let currentPage = null; // null = home page
 let device = "desktop";
 let seenChange = null;
 const feed = [];
@@ -28,11 +29,12 @@ const revealed = new Set(); // sections already revealed, so redraws don't repla
 function draw() {
   $("empty").style.display = site ? "none" : "";
   stopEffects();
-  $("siteMount").innerHTML = site ? renderBody(site, new URLSearchParams(location.search).get("lang")) : "";
+  if (site && currentPage && !site.sections.some((s) => s.page === currentPage)) currentPage = null;
+  $("siteMount").innerHTML = site ? renderBody(site, new URLSearchParams(location.search).get("lang"), currentPage) : "";
+  drawPageTabs();
   const root = $("siteMount").firstElementChild;
   if (root) root.classList.toggle("narrow", device === "phone");
   stopEffects = activateAnimations(root, $("viewport"), revealed);
-  $("url").textContent = site ? `spoken.site/${(site.published?.slug) || slug(site.business.name)}` : "spoken.site/your-business";
   const { top, more } = suggestions();
   $("tips").innerHTML = top.map((t) => `<div class="tip">“${t}”</div>`).join("");
   $("moreTips").innerHTML = more.map((t) => `<div class="tip">“${t}”</div>`).join("");
@@ -392,6 +394,7 @@ function connect() {
     lastBeat = Date.now();
     const { site: next } = JSON.parse(e.data);
     const prev = site;
+    { const c = next?.lastChange; const sec = c && next.sections.find((x) => x.id === c.sectionId); if (sec) currentPage = sec.page || null; }
     if (!next && prev && seenChange !== null) { feed.unshift({ text: "Started over: blank canvas", at: new Date() }); site = null; draw(); drawFeed(); showToast("Started over: blank canvas"); return; }
     const change = next?.lastChange;
     const isNew = !!change && seenChange !== null && change.at !== seenChange;
@@ -418,3 +421,21 @@ $("resetBtn").onclick = () => site && op("start_over");
 $("publishBtn").onclick = () => site && op("publish");
 connect();
 loadUploads();
+
+// ---- Pages: tabs above the preview; links between pages switch the preview instead of navigating ----
+function drawPageTabs() {
+  const pages = site ? [...new Set(site.sections.filter((x) => x.page).map((x) => x.page))] : [];
+  let bar = document.getElementById("pageTabs");
+  if (!bar) { bar = document.createElement("div"); bar.id = "pageTabs"; bar.className = "page-tabs"; $("url").after(bar); }
+  bar.innerHTML = pages.length ? [null, ...pages].map((p) => `<button data-page="${p || ""}" class="${(p || null) === currentPage ? "on" : ""}">${p ? p.replace(/-/g, " ") : "Home"}</button>`).join("") : "";
+  const slugName = site ? (site.published?.slug || slug(site.business.name)) : "your-business";
+  $("url").textContent = `spoken.site/${slugName}${currentPage ? `/${currentPage}` : ""}`;
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("#siteMount [data-page], #pageTabs [data-page]");
+  if (!a) return;
+  e.preventDefault();
+  currentPage = a.dataset.page || null;
+  draw();
+  $("viewport").scrollTo({ top: 0 });
+});

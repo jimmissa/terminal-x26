@@ -93,6 +93,7 @@ function section(s, site) {
       </div></section>`;
     }
     case "shop": return renderShop(s, attrs);
+    case "pagetitle": return `<section ${attrs}><div class="wrap"><a class="page-back" href="?page=" data-page="">← ${esc(site.business.name)}</a><h1>${esc(s.heading)}</h1></div></section>`;
     case "video": return `<section ${attrs}><div class="wrap">
       ${s.heading ? `<div class="head"><h2>${esc(s.heading)}</h2></div>` : ""}
       <div class="video-frame">${s.video ? `<video controls playsinline preload="metadata" ${s.poster ? `poster="${esc(s.poster)}"` : ""} src="${esc(s.video)}"></video>` : ""}</div>
@@ -121,8 +122,28 @@ function section(s, site) {
 
 // The header's main button points at the most useful section that exists; hidden if there's none yet.
 function ctaHref(site) {
+  if (site._cta !== undefined) return site._cta;
   const t = ["shop", "menu", "form", "call", "contact", "map", "hours"].find((x) => site.sections.some((s) => s.type === x));
   return t ? `#${t}` : "";
+}
+
+// ---- Pages: a section with s.page lives on its own page (?page=<slug>); everything else is the home page ----
+export const pageLabel = (slug) => String(slug || "").replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+export function sitePages(site) {
+  const seen = [];
+  for (const s of site.sections) if (s.page && !seen.includes(s.page)) seen.push(s.page);
+  return seen.map((slug) => ({ slug, label: pageLabel(slug) }));
+}
+export function pageView(site, page) {
+  const pages = sitePages(site);
+  if (!pages.length) return site;
+  const cur = pages.some((p) => p.slug === page) ? page : null;
+  const t = ["shop", "menu", "form", "call", "contact", "map", "hours"].map((x) => site.sections.find((s) => s.type === x)).find(Boolean);
+  const v = { ...site, _pages: pages, _page: cur, _cta: t ? (t.page ? `?page=${t.page}` : cur ? "?page=" : `#${t.type}`) : "" };
+  v.sections = cur
+    ? [{ id: `page-${cur}`, type: "pagetitle", heading: pageLabel(cur) }, ...site.sections.filter((s) => s.page === cur)]
+    : site.sections.filter((s) => !s.page);
+  return v;
 }
 
 // Text styles set by voice: { heading: {color, font}, body: {color, font} } on a section or the whole site.
@@ -226,7 +247,8 @@ function languageSwitch(site, lang) {
   return `<div class="langs" role="navigation" aria-label="Language">${link("en", "English")}${codes.map((c) => link(c, tr[c].label || tr[c].name || c)).join("")}</div>`;
 }
 
-export function renderBody(site, lang) {
+export function renderBody(site, lang, page) {
+  site = pageView(site, page);
   const tr = lang && lang !== "en" ? site.translations?.[lang] : null;
   if (tr) {
     const texts = { ...(tr.texts || {}) };
@@ -241,10 +263,11 @@ export function renderBody(site, lang) {
 function renderBodyIn(site, lang) {
   const b = site.business;
   const seenNav = new Set();
-  const navLinks = site.sections.filter((s) => s.type in NAV)
+  const navLinks = (site._page ? `<a href="?page=" data-page="">Home</a>` : "") + site.sections.filter((s) => s.type in NAV)
     .map((s) => ({ type: s.type, label: NAV[s.type] || (s.heading && s.heading.length <= 14 ? s.heading : "Menu") }))
     .filter((l) => !seenNav.has(l.label) && seenNav.add(l.label)).slice(0, 6)
-    .map((l) => `<a href="#${l.type}">${esc(l.label)}</a>`).join("");
+    .map((l) => `<a href="#${l.type}">${esc(l.label)}</a>`).join("")
+    + (site._pages ? site._pages.filter((p) => p.slug !== site._page).map((p) => `<a href="?page=${esc(p.slug)}" data-page="${esc(p.slug)}">${esc(p.label)}</a>`).join("") : "");
   const cta = site.sections.find((s) => s.type === "hero")?.button;
   const acc = site.accessibility || {};
   return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}${acc.text && acc.text !== "normal" ? ` text-${esc(acc.text)}` : ""}" style="${themeVars(site.theme, site.colors)}${Number(site.scale) && site.scale !== 1 ? `zoom:${Number(site.scale)};` : ""}"${lang ? ` lang="${esc(lang)}" dir="${isRtl(lang) ? "rtl" : "ltr"}"` : ""}>
@@ -381,6 +404,9 @@ export const SITE_CSS = `
 .site.theme-elegant .s .head h2::after{content:"";display:block;width:56px;height:1px;background:var(--accent);margin:18px auto 0}
 .site.theme-playful .quote{transform:rotate(-1deg)}.site.theme-playful .quote:nth-child(2){transform:rotate(1.2deg)}
 ${SCENE_CSS}
+.site .s-pagetitle{padding:56px 0 8px}
+.site .s-pagetitle h1{font-size:clamp(36px,5vw,60px);margin-top:10px}
+.site .page-back{color:var(--muted);font-size:14px}
 ${SHOP_CSS}
 .site .hero-video{object-fit:cover;width:100%;height:100%}
 .site .video-frame{border-radius:var(--radius);overflow:hidden;background:#000;box-shadow:0 30px 60px -30px rgba(0,0,0,.45);aspect-ratio:16/9}
@@ -585,7 +611,7 @@ function trackTaps(slug) {
   }, true);
 }
 
-export function renderDocument(site, lang) {
+export function renderDocument(site, lang, page) {
   const slug = site.published?.slug || "";
   const code = lang && site.translations?.[lang] ? lang : "en";
   const url = site.published?.url;
@@ -593,6 +619,6 @@ export function renderDocument(site, lang) {
   return `<!doctype html><html lang="${esc(code)}" dir="${isRtl(code) ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${seoHead(code === "en" ? site : translateSite(site, site.translations[code].texts || {}))}${alts}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${FONTS_URL}">
-<style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site, code === "en" ? null : code)}
+<style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site, code === "en" ? null : code, page)}
 <script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(slug)} || location.pathname.split("/").pop(), "", "pub");(${wireA11y.toString()})(document.querySelector(".site"));(${trackTaps.toString()})(${JSON.stringify(slug)} || location.pathname.split("/").pop());</script></body></html>`;
 }

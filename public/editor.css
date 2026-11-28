@@ -173,3 +173,7 @@ body.live-only .frame{border-radius:0;max-width:none;box-shadow:none}
 .opt-label{font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .opt-mini{position:relative;display:block;aspect-ratio:16/10;overflow:hidden;background:#fff;pointer-events:none}
 .opt-scale{position:absolute;top:0;left:0;transform-origin:0 0}
+
+.page-tabs{display:flex;gap:4px;margin-left:10px}
+.page-tabs button{background:#fff;border:1px solid #d9d9e0;border-radius:7px;padding:3px 10px;font-size:12px;color:#555;text-transform:capitalize}
+.page-tabs button.on{background:#14141c;color:#fff;border-color:#14141c}

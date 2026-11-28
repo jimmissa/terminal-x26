@@ -234,6 +234,10 @@
             "type": "string",
             "description": "For header/about: a photo subject like coffee, bread, flowers."
           },
+          "page": {
+            "type": "string",
+            "description": "Only if the user wants it on a separate page: the page name (e.g. \"Menu\", \"Our story\"), or \"own\" to name it after the section. Omit to add it to the home page."
+          },
           "until": {
             "type": "string",
             "description": "Banners only: when the banner should disappear on its own, as a date YYYY-MM-DD (shows through the end of that day) or an ISO date-time. Work out the real date from what the user says (\"until Sunday\", \"for the weekend\", \"this week only\")."
@@ -604,6 +608,28 @@
             "description": "About/Map/Form: which side the photo, map or form goes."
           }
         }
+      }
+    },
+    {
+      "name": "spoken_set_page",
+      "title": "Move to its own page",
+      "description": "Put a section of the Spoken website on its own separate page (the site gets page links in its top bar, and the published site gets a link per page), or move it back to the home page. Use for \"put the menu on a separate page\", \"make a separate page for the shop\", \"move our story to an About page\", \"bring the menu back to the main page\". Several sections can share a page by giving the same page name. To ADD a new section on its own page, use spoken_add_section with page.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "description": "Which section (menu, shop, about, gallery, reviews, map, hours, contact form…)."
+          },
+          "page": {
+            "type": "string",
+            "description": "Page name, \"own\" to name it after the section, or \"home\" to move it back."
+          }
+        },
+        "required": [
+          "section",
+          "page"
+        ]
       }
     },
     {
