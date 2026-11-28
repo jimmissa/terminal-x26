@@ -408,8 +408,8 @@ ${SHOP_CSS}
 .site.narrow .s-hero h1{font-size:44px}
 /* ---- Accessibility ---- */
 .site{position:relative}
-.site .skip{position:absolute;left:12px;top:-80px;z-index:30;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;text-decoration:none}
-.site .skip:focus{top:12px}
+.site .skip{position:absolute;left:12px;top:12px;z-index:30;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;text-decoration:none}
+.site .skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;padding:0;overflow:hidden;white-space:nowrap}
 .site main:focus{outline:none}
 .site :is(a,button,input,textarea,select,summary):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .site :is(.btn,.call-btn,.float-call,.langs a,.a11y-btn):focus-visible{outline-color:var(--text)}
