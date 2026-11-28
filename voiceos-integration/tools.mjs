@@ -17,6 +17,16 @@ export const TOOLS = [
     }, required: ["business_name", "business_type"] },
   },
   {
+    name: "spoken_start_over", op: "start_over", title: "Start over",
+    description: "Reset the Spoken website to a blank canvas: only the header (name, tagline, photo), with every other section, custom colour and contact detail removed. Use for \"start over\", \"reset\", \"blank canvas\", \"clear everything\", \"go back to the beginning\". Use this instead of removing sections one by one. Keeps the business name unless the user gives a new one.",
+    inputSchema: { type: "object", properties: {
+      business_name: { type: "string", description: "Only if the user gives a new name." },
+      business_type: { type: "string", description: "Only if the user gives a new kind of business." },
+      city: { type: "string" }, tagline: { type: "string" },
+      keep_contact: { type: "boolean", description: "true to keep phone, email, address and hours." },
+    } },
+  },
+  {
     name: "spoken_show_site", op: "show", title: "Describe the website",
     description: "Read the current Spoken website: business details, theme, and every section in order with its items. Use before editing when you're unsure what's on the page, or when the user asks what's on their site.",
     inputSchema: { type: "object", properties: {} },
@@ -38,7 +48,7 @@ export const TOOLS = [
   },
   {
     name: "spoken_remove_section", op: "remove_section", title: "Remove a section",
-    description: "Remove a section from the Spoken website.",
+    description: "Remove one section from the Spoken website. To clear the whole site, use spoken_start_over instead.",
     inputSchema: { type: "object", properties: { section: SECTION }, required: ["section"] },
   },
   {

@@ -96,5 +96,6 @@ document.addEventListener("click", (e) => {
   }
 });
 $("undoBtn").onclick = () => op("undo");
+$("resetBtn").onclick = () => site && op("start_over");
 $("publishBtn").onclick = () => site && op("publish");
 connect();
