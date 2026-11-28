@@ -28,8 +28,8 @@ async function callApp(op: string, args: Record<string, unknown>): Promise<Resul
     const ops = await import(`${PROJECT_DIR}/lib/ops.mjs`);
     try {
       if (op === "show") { const s = ops.describeSite(store.loadSite()); return { ok: true, message: "Read the site.", site: s }; }
-      const { site, change } = op === "undo" ? store.undo() : op === "publish" ? store.publish(APP_URL) : store.commit(op, args);
-      return { ok: true, message: `${change.summary} (the Spoken web app isn't running, so open it to see the change)`, site: ops.describeSite(site) };
+      const { site, change } = op === "undo" ? store.undo() : op === "publish" ? store.publish(APP_URL) : op === "start_over" ? store.startOver() : store.commit(op, args);
+      return { ok: true, message: `${change.summary} (the Spoken web app isn't running, so open it to see the change)`, site: site ? ops.describeSite(site) : { exists: false } };
     } catch (e) {
       return { ok: false, message: (e as Error).message };
     }

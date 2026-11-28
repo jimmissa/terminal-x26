@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ROOT, DATA, loadSite, commit, undo, publish, loadPublished, reset } from "./lib/store.mjs";
+import { ROOT, DATA, loadSite, commit, undo, publish, loadPublished, reset, startOver } from "./lib/store.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
 import { renderDocument } from "./public/render.mjs";
 
@@ -38,6 +38,7 @@ const readBody = (req) => new Promise((ok) => { let b = ""; req.on("data", (c) =
 function runOp(op, args) {
   if (op === "undo") return undo();
   if (op === "publish") return publish(baseUrl());
+  if (op === "start_over") return startOver();
   if (op === "reset") { reset(); return { site: null, change: { summary: "Cleared the site" } }; }
   return commit(op, args || {});
 }
@@ -60,7 +61,7 @@ const server = http.createServer(async (req, res) => {
       try {
         const { site, change } = runOp(op, args);
         broadcast();
-        return send(res, 200, { ok: true, message: change.summary, change, site: describeSite(site) });
+        return send(res, 200, { ok: true, message: change.summary, change, site: site ? describeSite(site) : { exists: false } });
       } catch (e) {
         if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message });
         throw e;

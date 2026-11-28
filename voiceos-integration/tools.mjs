@@ -18,13 +18,8 @@ export const TOOLS = [
   },
   {
     name: "spoken_start_over", op: "start_over", title: "Start over",
-    description: "Reset the Spoken website to a blank canvas: only the header (name, tagline, photo), with every other section, custom colour and contact detail removed. Use for \"start over\", \"reset\", \"blank canvas\", \"clear everything\", \"go back to the beginning\". Use this instead of removing sections one by one. Keeps the business name unless the user gives a new one.",
-    inputSchema: { type: "object", properties: {
-      business_name: { type: "string", description: "Only if the user gives a new name." },
-      business_type: { type: "string", description: "Only if the user gives a new kind of business." },
-      city: { type: "string" }, tagline: { type: "string" },
-      keep_contact: { type: "boolean", description: "true to keep phone, email, address and hours." },
-    } },
+    description: "Wipe the Spoken website completely and return to the empty starting screen: no business, no header, nothing. Use for \"start over\", \"reset\", \"blank canvas\", \"clear everything\", \"from scratch\". Never remove sections one by one to clear the site. Afterwards, the user describes their business and you call spoken_create_site. \"Undo\" brings the old site back.",
+    inputSchema: { type: "object", properties: {} },
   },
   {
     name: "spoken_show_site", op: "show", title: "Describe the website",
