@@ -1,0 +1,84 @@
+// Spoken web app: serves the live editor, the published sites, and the API the VoiceOS tools call.
+// Run: node server.mjs   (PORT defaults to 4426; set PUBLIC_URL to a tunnel URL for public links)
+import http from "node:http";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { ROOT, DATA, loadSite, commit, undo, publish, loadPublished, reset } from "./lib/store.mjs";
+import { OpError, describeSite } from "./lib/ops.mjs";
+import { renderDocument } from "./public/render.mjs";
+
+const PORT = Number(process.env.PORT || 4426);
+const lanIp = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === "IPv4" && !i.internal)?.address || "localhost";
+const baseUrl = () => process.env.PUBLIC_URL || `http://${lanIp}:${PORT}`;
+const PUBLIC = path.join(ROOT, "public");
+const TYPES = { ".html": "text/html; charset=utf-8", ".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
+
+// Live updates: every open editor holds a Server-Sent Events stream. Any change to data/site.json
+// (from this server or from the VoiceOS integration writing the file directly) is pushed to all of them.
+const clients = new Set();
+let lastSent = "";
+function broadcast() {
+  const site = loadSite();
+  const payload = JSON.stringify({ site });
+  if (payload === lastSent) return;
+  lastSent = payload;
+  for (const res of clients) res.write(`data: ${payload}\n\n`);
+}
+let timer;
+fs.watch(DATA, (_e, file) => { if (file === "site.json") { clearTimeout(timer); timer = setTimeout(broadcast, 30); } });
+setInterval(() => { for (const res of clients) res.write(": ping\n\n"); }, 15000);
+
+const send = (res, code, body, type = "application/json") => {
+  res.writeHead(code, { "content-type": type, "access-control-allow-origin": "*", "cache-control": "no-store" });
+  res.end(typeof body === "string" || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+};
+const readBody = (req) => new Promise((ok) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { try { ok(JSON.parse(b || "{}")); } catch { ok({}); } }); });
+
+function runOp(op, args) {
+  if (op === "undo") return undo();
+  if (op === "publish") return publish(baseUrl());
+  if (op === "reset") { reset(); return { site: null, change: { summary: "Cleared the site" } }; }
+  return commit(op, args || {});
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, "http://x");
+  const p = url.pathname;
+  try {
+    if (req.method === "OPTIONS") return send(res, 204, "");
+    if (p === "/api/events") {
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "access-control-allow-origin": "*" });
+      res.write(`data: ${JSON.stringify({ site: loadSite() })}\n\n`);
+      clients.add(res);
+      req.on("close", () => clients.delete(res));
+      return;
+    }
+    if (p === "/api/site") return send(res, 200, { site: loadSite(), summary: describeSite(loadSite()), baseUrl: baseUrl() });
+    if (p === "/api/op" && req.method === "POST") {
+      const { op, args } = await readBody(req);
+      try {
+        const { site, change } = runOp(op, args);
+        broadcast();
+        return send(res, 200, { ok: true, message: change.summary, change, site: describeSite(site) });
+      } catch (e) {
+        if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message });
+        throw e;
+      }
+    }
+    if (p.startsWith("/s/")) {
+      const site = loadPublished(p.slice(3));
+      return site ? send(res, 200, renderDocument(site), TYPES[".html"]) : send(res, 404, "Not published yet.", "text/plain");
+    }
+    // Static files from public/ ("/" is the editor; "/live" is the same app without the editor chrome).
+    const file = p === "/" || p === "/live" ? "index.html" : p.slice(1);
+    const full = path.join(PUBLIC, path.normalize(file));
+    if (!full.startsWith(PUBLIC) || !fs.existsSync(full)) return send(res, 404, "Not found", "text/plain");
+    return send(res, 200, fs.readFileSync(full), TYPES[path.extname(full)] || "application/octet-stream");
+  } catch (e) {
+    console.error(e);
+    return send(res, 500, { ok: false, message: "Something went wrong on the server." });
+  }
+});
+
+server.listen(PORT, () => console.log(`Spoken is running:\n  editor  http://localhost:${PORT}\n  phones  ${baseUrl()}/live`));

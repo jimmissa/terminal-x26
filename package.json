@@ -1,0 +1,7 @@
+{
+  "name": "spoken",
+  "private": true,
+  "type": "module",
+  "description": "Spoken: build a small-business website by talking to VoiceOS (Terminal X26)",
+  "scripts": { "start": "node server.mjs" }
+}

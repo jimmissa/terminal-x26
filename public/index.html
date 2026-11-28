@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spoken — build your website by talking</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link id="fonts" rel="stylesheet">
+<link rel="stylesheet" href="/editor.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <div class="brand"><span class="wave"><i></i><i></i><i></i><i></i><i></i></span>Spoken</div>
+    <div class="status"><span id="dot" class="dot"></span><span id="statusText">Connecting…</span></div>
+    <div class="actions">
+      <div class="seg" role="group" aria-label="Preview size">
+        <button data-device="desktop" class="on">Desktop</button><button data-device="phone">Phone</button>
+      </div>
+      <button id="undoBtn" class="ghost" title="Undo the last change">↶ Undo</button>
+      <button id="publishBtn" class="primary">Publish</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="frame" id="frame">
+      <div class="chrome"><span></span><span></span><span></span><div class="url" id="url">spoken.site/your-business</div></div>
+      <div class="viewport" id="viewport">
+        <div id="empty" class="empty">
+          <div class="mic"><span class="wave big"><i></i><i></i><i></i><i></i><i></i></span></div>
+          <h1>Say it. See it.</h1>
+          <p>Open VoiceOS and describe your business. Your website builds itself here, live.</p>
+          <div class="say">“I run a bakery in Mississauga called Rise &amp; Crumb. Make me a website.”</div>
+        </div>
+        <div id="siteMount"></div>
+      </div>
+    </div>
+    <div id="toast" class="toast"><span class="t-icon">🎙</span><span id="toastText"></span></div>
+  </main>
+
+  <aside class="panel">
+    <section>
+      <h3>Voice activity</h3>
+      <ol id="feed" class="feed"><li class="muted">Changes you make by voice appear here.</li></ol>
+    </section>
+    <section>
+      <h3>Try saying</h3>
+      <div id="tips" class="tips"></div>
+    </section>
+    <section>
+      <h3>Theme</h3>
+      <div id="themes" class="themes"></div>
+    </section>
+    <section id="pubCard" class="pub hidden">
+      <h3>Live on the web</h3>
+      <a id="pubLink" target="_blank" rel="noopener"></a>
+      <div id="qr" class="qr"></div>
+      <p class="muted small">Scan to open it on your phone.</p>
+    </section>
+  </aside>
+</div>
+<script type="module" src="/editor.js"></script>
+</body>
+</html>

@@ -1,14 +1,49 @@
-# terminal-x26
+# Spoken — build your website by talking
 
-Terminal X26 hackathon (Toronto, Nov 28 2026).
+Terminal X26 hackathon (Toronto, Nov 28 2026). Prompt: *build a web app that integrates VoiceOS.*
 
-## Getting started
+A small-business owner talks to VoiceOS ("I run a bakery in Mississauga called Rise & Crumb, make me a website"), and their site builds itself live in the Spoken editor. They keep editing by voice — "make it more elegant", "croissants are $5 now", "we're open Sundays 10 to 4", "undo that", "publish it" — and every change appears in under a second.
 
-Clone the repository:
+## Run it
 
 ```sh
-git clone https://github.com/jimmissa/terminal-x26.git
-cd terminal-x26
+npm start            # web app at http://localhost:4426 (editor) and /live (site only)
 ```
 
-Implementation and run instructions will be added as the project takes shape.
+No dependencies for the web app (plain Node 22+). Site data lives in `data/` (not committed).
+Set `PUBLIC_URL` to a tunnel URL to make published links work off your network.
+
+## Connect VoiceOS (Mac)
+
+1. `cd voiceos-integration && npm install`
+2. VoiceOS → Settings → Agent Mode → Integrations → **Install from folder** → choose `voiceos-integration/`.
+3. With `npm start` running, say: "Build a website for my bakery, Rise & Crumb, in Mississauga."
+
+If you change `voiceos-integration/tools.mjs`, run `node build-manifest.mjs` and reinstall/reload the integration.
+
+## How it works
+
+```
+VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.ts (MCP, 14 tools)
+                                              │ POST /api/op
+                                              ▼
+                                    server.mjs ── lib/ops.mjs (every edit) ── data/site.json (+ history for undo)
+                                              │ Server-Sent Events on every change
+                                              ▼
+                                    public/ editor (live preview, voice activity, themes, publish + QR)
+```
+
+- `lib/ops.mjs` — all edit operations; loose references ("the menu", "that") resolve to sections.
+- `lib/templates.mjs` — starter content per business type (bakery, cafe, barber, salon, gym, clinic…).
+- `lib/photos.mjs` — 42 hand-checked Unsplash photos, searched by keyword.
+- `public/render.mjs` — site JSON → HTML; 7 themes (warm, fresh, bold, elegant, playful, minimal, ocean). Shared by the editor and published pages.
+- VoiceOS's own AI writes the copy and fills the tool arguments, so Spoken needs no LLM API key.
+
+## Test without VoiceOS
+
+```sh
+curl -s localhost:4426/api/op -H 'content-type: application/json' \
+  -d '{"op":"create_site","args":{"business_name":"Rise & Crumb","business_type":"bakery","city":"Mississauga"}}'
+curl -s localhost:4426/api/op -H 'content-type: application/json' -d '{"op":"set_theme","args":{"theme":"elegant"}}'
+curl -s localhost:4426/api/op -H 'content-type: application/json' -d '{"op":"reset"}'   # clear for a fresh demo
+```

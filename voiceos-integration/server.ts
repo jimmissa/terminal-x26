@@ -1,0 +1,63 @@
+// Spoken's VoiceOS integration: an MCP server (stdio) whose tools edit the website in the Spoken web app.
+// Each tool posts to the web app's API; the open editor updates live. If the web app isn't reachable,
+// the tool edits the site file directly and the editor still picks the change up when it's running.
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { TOOLS } from "./tools.mjs";
+
+const APP_URL = (process.env.SPOKEN_URL || "http://localhost:4426").replace(/\/$/, "");
+const PROJECT_DIR = process.env.SPOKEN_DIR || "/Users/jimmyissa/Documents/terminal-x26";
+
+type Result = { ok: boolean; message: string; site?: unknown; change?: unknown };
+
+async function callApp(op: string, args: Record<string, unknown>): Promise<Result> {
+  try {
+    if (op === "show") {
+      const r = await fetch(`${APP_URL}/api/site`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+      return { ok: true, message: r.summary?.exists ? `The site for ${r.summary.business.name} has ${r.summary.sections.length} sections.` : "There's no site yet.", site: r.summary };
+    }
+    const r = await fetch(`${APP_URL}/api/op`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ op, args }), signal: AbortSignal.timeout(6000),
+    });
+    return (await r.json()) as Result;
+  } catch {
+    // Web app not reachable: apply the change to the site file directly.
+    const store = await import(`${PROJECT_DIR}/lib/store.mjs`);
+    const ops = await import(`${PROJECT_DIR}/lib/ops.mjs`);
+    try {
+      if (op === "show") { const s = ops.describeSite(store.loadSite()); return { ok: true, message: "Read the site.", site: s }; }
+      const { site, change } = op === "undo" ? store.undo() : op === "publish" ? store.publish(APP_URL) : store.commit(op, args);
+      return { ok: true, message: `${change.summary} (the Spoken web app isn't running, so open it to see the change)`, site: ops.describeSite(site) };
+    } catch (e) {
+      return { ok: false, message: (e as Error).message };
+    }
+  }
+}
+
+// Run tool calls one at a time, in the order they arrive, so parallel calls can't reorder edits.
+let queue: Promise<unknown> = Promise.resolve();
+const inOrder = <T>(fn: () => Promise<T>): Promise<T> => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
+
+const server = new Server({ name: "spoken", version: "0.2.0" }, { capabilities: { tools: {} } });
+
+server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  tools: TOOLS.map(({ name, title, description, inputSchema }) => ({ name, title, description, inputSchema })),
+}));
+
+server.setRequestHandler(CallToolRequestSchema, async (req) => {
+  const tool = TOOLS.find((t) => t.name === req.params.name);
+  if (!tool) return { content: [{ type: "text", text: JSON.stringify({ ok: false, error: `Unknown tool ${req.params.name}` }) }], isError: true };
+  const r = await inOrder(() => callApp(tool.op, (req.params.arguments || {}) as Record<string, unknown>));
+  const body = {
+    ok: r.ok,
+    message: r.message,
+    ...(r.site ? { site: r.site } : {}),
+    // VoiceOS draws this as a card in the notch; the model reads the fields above.
+    _voiceos_glance: { blocks: [{ type: "header", title: r.ok ? r.message.slice(0, 80) : "Couldn't do that", icon: r.ok ? "globe" : "alert" }] },
+  };
+  return { content: [{ type: "text", text: JSON.stringify(body) }], isError: !r.ok };
+});
+
+await server.connect(new StdioServerTransport());

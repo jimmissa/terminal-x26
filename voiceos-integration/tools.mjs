@@ -1,0 +1,117 @@
+// One list of tools, used both to write voiceos.integration.json and by server.ts.
+// `op` is the operation name in ../lib/ops.mjs (or undo/publish/show handled by the web app).
+
+const SECTION = { type: "string", description: "Which section, as the user said it: header, banner, about, menu, services, prices, gallery, photos, reviews, hours, location, contact. Use \"that\" for the section just changed." };
+const THEME_ENUM = ["warm", "fresh", "bold", "elegant", "playful", "minimal", "ocean"];
+
+export const TOOLS = [
+  {
+    name: "spoken_create_site", op: "create_site", title: "Build a new website",
+    description: "Build a brand-new small-business website in Spoken from a description of the business. Use when the user describes their business and asks for a website (\"I run a bakery in Mississauga called Rise & Crumb, make me a site\"). Replaces any current site.",
+    inputSchema: { type: "object", properties: {
+      business_name: { type: "string", description: "The business name exactly as the user said it. If they didn't name it, invent a short, warm name." },
+      business_type: { type: "string", description: "What the business is, in 1-3 words: bakery, cafe, barbershop, yoga studio, dental clinic, florist..." },
+      city: { type: "string", description: "City or neighbourhood, if mentioned." },
+      tagline: { type: "string", description: "A short, friendly one-line tagline for the business (write one if the user didn't)." },
+      theme: { type: "string", enum: THEME_ENUM, description: "Optional look. Omit to pick one that suits the business." },
+    }, required: ["business_name", "business_type"] },
+  },
+  {
+    name: "spoken_show_site", op: "show", title: "Describe the website",
+    description: "Read the current Spoken website: business details, theme, and every section in order with its items. Use before editing when you're unsure what's on the page, or when the user asks what's on their site.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "spoken_add_section", op: "add_section", title: "Add a section",
+    description: "Add a section to the Spoken website: header, banner (a one-line announcement bar like \"Closed Monday\" or \"20% off this week\"), about, menu (also services, pricing, classes), gallery, reviews, hours (with map), or contact.",
+    inputSchema: { type: "object", properties: {
+      type: { type: "string", description: "hero, announcement (banner), about, menu (services/pricing), gallery, testimonials (reviews), hours, or contact." },
+      position: { type: "string", description: "Where: top, bottom, after <section>, before <section>. Omit for the natural spot." },
+      heading: { type: "string", description: "Heading, if the user gave one." },
+      body: { type: "string", description: "Body text (for a banner, the announcement text). Write it in the business's voice." },
+      items: { type: "array", description: "For menu/services: items with name, description, price. For reviews: quote and author.", items: { type: "object", properties: { name: { type: "string" }, description: { type: "string" }, price: { type: "string" }, quote: { type: "string" }, author: { type: "string" } } } },
+      image_query: { type: "string", description: "For header/about: a photo subject like coffee, bread, flowers." },
+    }, required: ["type"] },
+  },
+  {
+    name: "spoken_remove_section", op: "remove_section", title: "Remove a section",
+    description: "Remove a section from the Spoken website.",
+    inputSchema: { type: "object", properties: { section: SECTION }, required: ["section"] },
+  },
+  {
+    name: "spoken_edit_text", op: "edit_section", title: "Change text",
+    description: "Change the heading, subheading, body text or button label of one section of the Spoken website. Write new copy yourself when the user asks for a style (\"make the about section funnier\", \"shorter headline\").",
+    inputSchema: { type: "object", properties: {
+      section: SECTION,
+      heading: { type: "string" }, subheading: { type: "string" },
+      body: { type: "string", description: "Body text; for a banner, the announcement text." },
+      button: { type: "string", description: "Button label." },
+    }, required: ["section"] },
+  },
+  {
+    name: "spoken_set_items", op: "set_items", title: "Set menu or reviews",
+    description: "Replace or add to the items in the menu/services/pricing section, or the reviews section, of the Spoken website (\"Add a cinnamon bun for $4\", \"Our services are cuts, colour and blowouts\").",
+    inputSchema: { type: "object", properties: {
+      section: { type: "string", description: "menu (default) or reviews." },
+      mode: { type: "string", enum: ["replace", "append"], description: "append to add items, replace to set the whole list." },
+      items: { type: "array", items: { type: "object", properties: { name: { type: "string" }, description: { type: "string" }, price: { type: "string", description: "As shown, e.g. $4.50" }, quote: { type: "string" }, author: { type: "string" } } } },
+    }, required: ["items"] },
+  },
+  {
+    name: "spoken_edit_item", op: "edit_item", title: "Change one item",
+    description: "Change or remove one item in the menu/services list or reviews of the Spoken website, such as a price change (\"croissants are $5 now\") or removing a dish.",
+    inputSchema: { type: "object", properties: {
+      item: { type: "string", description: "Which item, as the user said it (\"croissant\")." },
+      section: { type: "string", description: "menu (default) or reviews." },
+      name: { type: "string" }, description: { type: "string" }, price: { type: "string" },
+      remove: { type: "boolean", description: "true to delete the item." },
+    }, required: ["item"] },
+  },
+  {
+    name: "spoken_set_theme", op: "set_theme", title: "Change the look",
+    description: "Change the whole look of the Spoken website: colours, fonts and style. Map moods to a theme: warm (cozy, rustic), fresh (green, natural), bold (dark, modern, edgy), elegant (classy, luxury), playful (fun, cute, pink), minimal (clean, simple), ocean (blue, calm, medical).",
+    inputSchema: { type: "object", properties: { theme: { type: "string", enum: THEME_ENUM } }, required: ["theme"] },
+  },
+  {
+    name: "spoken_move_section", op: "move_section", title: "Move a section",
+    description: "Move a section of the Spoken website up, down, to the top or bottom, or before/after another section.",
+    inputSchema: { type: "object", properties: {
+      section: SECTION,
+      position: { type: "string", description: "up, down, top, bottom, \"after menu\", \"before reviews\"." },
+    }, required: ["section", "position"] },
+  },
+  {
+    name: "spoken_set_photo", op: "set_image", title: "Change a photo",
+    description: "Swap the photo in the header or about section, or the gallery photos, on the Spoken website. Available subjects include bakery, bread, croissant, cupcakes, cookies, coffee, cafe, restaurant, pizza, salad, dessert, flowers, garden, salon, hair, barber, gym, fitness, yoga, dental, office, team, shop, cleaning, construction, dog, pets.",
+    inputSchema: { type: "object", properties: {
+      section: { type: "string", description: "header (default), about, or gallery." },
+      query: { type: "string", description: "What the photo should show, e.g. coffee, croissant, flowers." },
+    }, required: ["query"] },
+  },
+  {
+    name: "spoken_update_business", op: "update_business", title: "Update business details",
+    description: "Update the business details on the Spoken website: name, tagline, phone, email, street address or city.",
+    inputSchema: { type: "object", properties: {
+      name: { type: "string" }, tagline: { type: "string" }, phone: { type: "string" },
+      email: { type: "string" }, address: { type: "string", description: "Full street address." }, city: { type: "string" },
+    } },
+  },
+  {
+    name: "spoken_set_hours", op: "set_hours", title: "Set opening hours",
+    description: "Set opening hours on the Spoken website for one or more days (\"we're open Sundays 10 to 4\", \"closed Mondays\", \"weekdays 7am to 7pm\").",
+    inputSchema: { type: "object", properties: {
+      days: { type: "array", items: { type: "string" }, description: "Day names, or weekdays, weekends, every day." },
+      hours: { type: "string", description: "Like \"10am – 4pm\", or \"closed\"." },
+    }, required: ["days", "hours"] },
+  },
+  {
+    name: "spoken_undo", op: "undo", title: "Undo",
+    description: "Undo the last change to the Spoken website.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "spoken_publish", op: "publish", title: "Publish the website",
+    description: "Publish the Spoken website so it is live at a shareable link with a QR code.",
+    inputSchema: { type: "object", properties: {} },
+  },
+];

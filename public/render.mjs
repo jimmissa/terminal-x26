@@ -1,0 +1,175 @@
+// Turns a site (plain JSON) into HTML. Used by the live editor in the browser and by the server for published pages.
+
+export const FONTS_URL = "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;800&family=DM+Serif+Display&family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@400;500;700&family=Playfair+Display:wght@400;600;700&family=Lato:wght@400;700&family=Fredoka:wght@400;600;700&family=Nunito:wght@400;600;800&family=Manrope:wght@400;600;800&display=swap";
+
+export const THEMES = {
+  warm:    { label: "Warm",    bg: "#fbf5ee", surface: "#ffffff", text: "#2b211c", muted: "#7a6a5f", accent: "#c2410c", onAccent: "#fff", soft: "#f6e3d3", line: "#ead9c9", hfont: "'Fraunces', Georgia, serif", bfont: "'Inter', system-ui, sans-serif", hweight: 600, radius: "20px", transform: "none", spacing: "-0.02em", overlay: "linear-gradient(180deg, rgba(43,25,15,.25), rgba(43,25,15,.72))" },
+  fresh:   { label: "Fresh",   bg: "#f3f7f1", surface: "#ffffff", text: "#1c2b21", muted: "#5d7064", accent: "#2f7d4f", onAccent: "#fff", soft: "#dcebdf", line: "#d3e2d6", hfont: "'DM Serif Display', Georgia, serif", bfont: "'DM Sans', system-ui, sans-serif", hweight: 400, radius: "16px", transform: "none", spacing: "-0.01em", overlay: "linear-gradient(180deg, rgba(16,40,26,.2), rgba(16,40,26,.7))" },
+  bold:    { label: "Bold",    bg: "#0d0e12", surface: "#17191f", text: "#f4f4f5", muted: "#a1a1aa", accent: "#facc15", onAccent: "#111", soft: "#1f2128", line: "#2a2d36", hfont: "'Space Grotesk', system-ui, sans-serif", bfont: "'Space Grotesk', system-ui, sans-serif", hweight: 700, radius: "6px", transform: "uppercase", spacing: "-0.03em", overlay: "linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.85))" },
+  elegant: { label: "Elegant", bg: "#faf8f4", surface: "#ffffff", text: "#141414", muted: "#6b6559", accent: "#9c7c3c", onAccent: "#fff", soft: "#f1ebdf", line: "#e5dccb", hfont: "'Playfair Display', Georgia, serif", bfont: "'Lato', system-ui, sans-serif", hweight: 400, radius: "0px", transform: "none", spacing: "0", overlay: "linear-gradient(180deg, rgba(10,10,10,.3), rgba(10,10,10,.75))" },
+  playful: { label: "Playful", bg: "#fff6fa", surface: "#ffffff", text: "#3a2340", muted: "#86698b", accent: "#e8459a", onAccent: "#fff", soft: "#fde0ef", line: "#f6cfe2", hfont: "'Fredoka', system-ui, sans-serif", bfont: "'Nunito', system-ui, sans-serif", hweight: 600, radius: "28px", transform: "none", spacing: "-0.01em", overlay: "linear-gradient(180deg, rgba(90,20,70,.2), rgba(90,20,70,.7))" },
+  minimal: { label: "Minimal", bg: "#ffffff", surface: "#f7f7f8", text: "#111827", muted: "#6b7280", accent: "#111827", onAccent: "#fff", soft: "#f3f4f6", line: "#e5e7eb", hfont: "'Inter', system-ui, sans-serif", bfont: "'Inter', system-ui, sans-serif", hweight: 800, radius: "12px", transform: "none", spacing: "-0.04em", overlay: "linear-gradient(180deg, rgba(0,0,0,.2), rgba(0,0,0,.7))" },
+  ocean:   { label: "Ocean",   bg: "#f2f7fb", surface: "#ffffff", text: "#0f2437", muted: "#557086", accent: "#0e7490", onAccent: "#fff", soft: "#dbeef5", line: "#d3e3ec", hfont: "'Manrope', system-ui, sans-serif", bfont: "'Manrope', system-ui, sans-serif", hweight: 800, radius: "18px", transform: "none", spacing: "-0.03em", overlay: "linear-gradient(180deg, rgba(8,30,48,.25), rgba(8,30,48,.75))" },
+};
+
+const photo = (id, w = 1600) => !id ? "" : /^https?:/.test(id) ? id : `https://images.unsplash.com/photo-${id}?w=${w}&q=80&auto=format&fit=crop`;
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const paras = (s) => esc(s).split(/\n{2,}|\n/).map((p) => `<p>${p}</p>`).join("");
+const DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
+const NAV = { about: "About", menu: null, gallery: "Gallery", testimonials: "Reviews", hours: "Visit", contact: "Contact" };
+
+export function themeVars(name) {
+  const t = THEMES[name] || THEMES.minimal;
+  return `--bg:${t.bg};--surface:${t.surface};--text:${t.text};--muted:${t.muted};--accent:${t.accent};--on-accent:${t.onAccent};--soft:${t.soft};--line:${t.line};--hfont:${t.hfont};--bfont:${t.bfont};--hweight:${t.hweight};--radius:${t.radius};--htransform:${t.transform};--hspacing:${t.spacing};--overlay:${t.overlay};`;
+}
+
+function section(s, site) {
+  const b = site.business;
+  const attrs = `class="s s-${s.type}" data-section="${esc(s.id)}" id="${esc(s.type)}"`;
+  switch (s.type) {
+    case "hero": return `<section ${attrs}>
+      <div class="hero-bg" style="background-image:url('${photo(s.image)}')"></div><div class="hero-overlay"></div>
+      <div class="wrap hero-inner">
+        <p class="eyebrow">${esc([b.type, b.city].filter(Boolean).join(" · "))}</p>
+        <h1>${esc(s.heading)}</h1>
+        ${s.subheading ? `<p class="lead">${esc(s.subheading)}</p>` : ""}
+        ${s.button ? `<a class="btn" href="#contact">${esc(s.button)}</a>` : ""}
+      </div></section>`;
+    case "announcement": return `<section ${attrs}><div class="wrap"><p>✦&nbsp; ${esc(s.text)} &nbsp;✦</p></div></section>`;
+    case "about": return `<section ${attrs}><div class="wrap about-grid">
+      <div class="about-text"><p class="eyebrow">About</p><h2>${esc(s.heading)}</h2><div class="body">${paras(s.body)}</div></div>
+      ${s.image ? `<div class="about-img"><img src="${photo(s.image, 1000)}" alt=""></div>` : ""}
+      </div></section>`;
+    case "menu": return `<section ${attrs}><div class="wrap">
+      <div class="head"><h2>${esc(s.heading)}</h2>${s.subheading ? `<p class="sub">${esc(s.subheading)}</p>` : ""}</div>
+      <div class="items">${(s.items || []).map((i) => `<div class="item"><div class="item-top"><span class="name">${esc(i.name)}</span><span class="dots"></span><span class="price">${esc(i.price)}</span></div>${i.description ? `<p class="desc">${esc(i.description)}</p>` : ""}</div>`).join("")}</div>
+      </div></section>`;
+    case "gallery": return `<section ${attrs}><div class="wrap">
+      <div class="head"><h2>${esc(s.heading)}</h2></div>
+      <div class="gal">${(s.images || []).slice(0, 6).map((id, k) => `<div class="g g${k}"><img src="${photo(id, 900)}" alt="" loading="lazy"></div>`).join("")}</div>
+      </div></section>`;
+    case "testimonials": return `<section ${attrs}><div class="wrap">
+      <div class="head"><h2>${esc(s.heading)}</h2></div>
+      <div class="quotes">${(s.items || []).map((q) => `<figure class="quote"><div class="stars">★★★★★</div><blockquote>“${esc(q.quote)}”</blockquote><figcaption>— ${esc(q.author)}</figcaption></figure>`).join("")}</div>
+      </div></section>`;
+    case "hours": {
+      const today = DAYS[(new Date().getDay() + 6) % 7][0];
+      return `<section ${attrs}><div class="wrap hours-grid">
+      <div><h2>${esc(s.heading)}</h2>
+        <table class="hours">${DAYS.map(([k, d]) => `<tr class="${k === today ? "today" : ""}"><td>${d}</td><td>${esc(b.hours?.[k] || "—")}</td></tr>`).join("")}</table></div>
+      <div class="visit"><div class="addr"><p class="eyebrow">Find us</p><p class="big">${esc(b.address)}</p></div>
+        <iframe class="map" loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(b.address || b.city || "")}&z=14&output=embed"></iframe></div>
+      </div></section>`;
+    }
+    case "contact": return `<section ${attrs}><div class="wrap"><div class="contact-card">
+      <h2>${esc(s.heading)}</h2>${s.body ? `<p class="sub">${esc(s.body)}</p>` : ""}
+      <div class="contact-row">${b.phone ? `<a class="chip" href="tel:${esc(b.phone)}">☎&nbsp; ${esc(b.phone)}</a>` : ""}${b.email ? `<a class="chip" href="mailto:${esc(b.email)}">✉&nbsp; ${esc(b.email)}</a>` : ""}</div>
+      ${s.button ? `<a class="btn" href="mailto:${esc(b.email)}">${esc(s.button)}</a>` : ""}
+      </div></div></section>`;
+    default: return "";
+  }
+}
+
+export function renderBody(site) {
+  const b = site.business;
+  const navLinks = site.sections.filter((s) => s.type in NAV).map((s) => `<a href="#${s.type}">${esc(NAV[s.type] || (s.heading && s.heading.length <= 14 ? s.heading : "Menu"))}</a>`).join("");
+  const cta = site.sections.find((s) => s.type === "hero")?.button;
+  return `<div class="site theme-${esc(site.theme)}" style="${themeVars(site.theme)}">
+  <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${cta ? `<a class="btn small" href="#contact">${esc(cta)}</a>` : ""}</div></header>
+  ${site.sections.map((s) => section(s, site)).join("\n")}
+  <footer class="foot"><div class="wrap foot-inner"><span class="logo">${esc(b.name)}</span><span>${esc(b.address)}</span><span>© ${new Date().getFullYear()} · Built by voice</span></div></footer>
+</div>`;
+}
+
+export const SITE_CSS = `
+.site{background:var(--bg);color:var(--text);font-family:var(--bfont);line-height:1.6;transition:background .5s,color .5s;min-height:100%}
+.site *{box-sizing:border-box}
+.site h1,.site h2,.site .logo{font-family:var(--hfont);font-weight:var(--hweight);text-transform:var(--htransform);letter-spacing:var(--hspacing);line-height:1.08;margin:0}
+.site h2{font-size:clamp(28px,3.6vw,44px);margin-bottom:12px}
+.site p{margin:0 0 12px}
+.site a{color:inherit;text-decoration:none}
+.site img{display:block;width:100%;height:100%;object-fit:cover}
+.site .wrap{max-width:1120px;margin:0 auto;padding:0 28px}
+.site .s{padding:88px 0;position:relative;transition:background .5s}
+.site .eyebrow{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:600;margin-bottom:14px}
+.site .head{text-align:center;max-width:680px;margin:0 auto 44px}
+.site .sub{color:var(--muted);font-size:18px}
+.site .btn{display:inline-block;background:var(--accent);color:var(--on-accent);padding:14px 28px;border-radius:var(--radius);font-weight:600;transition:transform .2s,box-shadow .2s}
+.site .btn:hover{transform:translateY(-2px);box-shadow:0 10px 24px -10px var(--accent)}
+.site .btn.small{padding:9px 18px;font-size:14px}
+.site .nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.site .nav-inner{display:flex;align-items:center;gap:28px;height:68px}
+.site .nav .logo{font-size:22px;margin-right:auto}
+.site .nav nav{display:flex;gap:22px;font-size:15px;color:var(--muted)}
+.site .nav nav a:hover{color:var(--text)}
+.site .s-hero{min-height:clamp(460px,72vh,760px);display:flex;align-items:flex-end;padding:0;color:#fff;overflow:hidden}
+.site .hero-bg{position:absolute;inset:0;background-size:cover;background-position:center;transform:scale(1.03);transition:background-image .6s}
+.site .hero-overlay{position:absolute;inset:0;background:var(--overlay)}
+.site .hero-inner{position:relative;padding-top:120px;padding-bottom:96px;width:100%}
+.site .s-hero .eyebrow{color:#fff;opacity:.85}
+.site .s-hero h1{font-size:clamp(44px,7vw,92px);max-width:900px;color:#fff}
+.site .s-hero .lead{font-size:clamp(18px,2vw,22px);max-width:620px;opacity:.92;margin:20px 0 32px}
+.site .s-announcement{background:var(--accent);color:var(--on-accent);padding:14px 0;text-align:center;font-weight:600;letter-spacing:.02em}
+.site .s-announcement p{margin:0}
+.site .about-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:64px;align-items:center}
+.site .about-text .body{font-size:18px;color:var(--muted)}
+.site .about-img{aspect-ratio:4/5;border-radius:var(--radius);overflow:hidden;box-shadow:24px 24px 0 var(--soft)}
+.site .s-menu{background:var(--surface)}
+.site .items{display:grid;grid-template-columns:1fr 1fr;gap:28px 56px;max-width:960px;margin:0 auto}
+.site .item-top{display:flex;align-items:baseline;gap:10px;font-size:19px}
+.site .item .name{font-weight:600}
+.site .item .dots{flex:1;border-bottom:2px dotted var(--line);transform:translateY(-5px)}
+.site .item .price{font-weight:600;color:var(--accent);white-space:nowrap}
+.site .item .desc{color:var(--muted);margin:4px 0 0;font-size:15px}
+.site .gal{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:220px;gap:14px}
+.site .g{border-radius:var(--radius);overflow:hidden}
+.site .g0{grid-row:span 2}
+.site .g img{transition:transform .6s}
+.site .g:hover img{transform:scale(1.05)}
+.site .s-testimonials{background:var(--soft)}
+.site .quotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px}
+.site .quote{margin:0;background:var(--surface);padding:28px;border-radius:var(--radius);border:1px solid var(--line)}
+.site .quote .stars{color:var(--accent);letter-spacing:3px;margin-bottom:10px}
+.site .quote blockquote{margin:0 0 14px;font-size:18px;font-family:var(--hfont)}
+.site .quote figcaption{color:var(--muted);font-size:14px}
+.site .hours-grid{display:grid;grid-template-columns:1fr 1.2fr;gap:56px;align-items:start}
+.site table.hours{width:100%;border-collapse:collapse;font-size:17px;margin-top:12px}
+.site table.hours td{padding:11px 0;border-bottom:1px solid var(--line)}
+.site table.hours td:last-child{text-align:right;color:var(--muted)}
+.site table.hours tr.today td{color:var(--accent);font-weight:700}
+.site .visit{display:grid;gap:16px}
+.site .addr .big{font-size:22px;font-family:var(--hfont)}
+.site .map{width:100%;height:280px;border:0;border-radius:var(--radius);filter:saturate(.85)}
+.site .contact-card{background:var(--accent);color:var(--on-accent);border-radius:var(--radius);padding:64px 40px;text-align:center}
+.site .contact-card h2{color:var(--on-accent)}
+.site .contact-card .sub{color:var(--on-accent);opacity:.85}
+.site .contact-row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:24px 0 28px}
+.site .chip{border:1.5px solid color-mix(in srgb,var(--on-accent) 45%,transparent);padding:10px 18px;border-radius:999px}
+.site .contact-card .btn{background:var(--on-accent);color:var(--accent)}
+.site .foot{border-top:1px solid var(--line);padding:32px 0;color:var(--muted);font-size:14px}
+.site .foot-inner{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.site .foot .logo{font-size:18px;color:var(--text);margin-right:auto}
+.site.theme-bold .s-hero h1{letter-spacing:-.04em}
+.site.theme-elegant .eyebrow{letter-spacing:.28em}
+.site.theme-elegant .s .head h2::after{content:"";display:block;width:56px;height:1px;background:var(--accent);margin:18px auto 0}
+.site.theme-playful .quote{transform:rotate(-1deg)}.site.theme-playful .quote:nth-child(2){transform:rotate(1.2deg)}
+@media (max-width:760px){
+ .site .about-grid,.site .hours-grid,.site .items{grid-template-columns:1fr;gap:32px}
+ .site .nav nav{display:none}
+ .site .gal{grid-template-columns:1fr 1fr;grid-auto-rows:160px}
+ .site .s{padding:64px 0}
+}
+.site.narrow .about-grid,.site.narrow .hours-grid,.site.narrow .items{grid-template-columns:1fr;gap:32px}
+.site.narrow .nav nav{display:none}
+.site.narrow .gal{grid-template-columns:1fr 1fr;grid-auto-rows:160px}
+.site.narrow .s{padding:56px 0}
+.site.narrow .s-hero h1{font-size:44px}
+`;
+
+export function renderDocument(site) {
+  const b = site.business;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(b.name)}</title><meta name="description" content="${esc(b.tagline || `${b.type} in ${b.city}`)}">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${FONTS_URL}">
+<style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site)}</body></html>`;
+}
