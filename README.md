@@ -24,7 +24,7 @@ If you change `voiceos-integration/tools.mjs`, run `node build-manifest.mjs` and
 ## How it works
 
 ```
-VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.ts (MCP, 35 tools)
+VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.ts (MCP, 36 tools)
                                               │ POST /api/op
                                               ▼
                                     server.mjs ── lib/ops.mjs (every edit) ── data/site.json (+ history for undo)
@@ -44,6 +44,9 @@ VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.t
   - **Go back in time**: "go back to how it looked this morning", "undo the last 3 changes" (`spoken_go_back`, `spoken_list_changes`; separate from named saves like "v2"). Keeps the last 200 versions; "undo" reverses a go-back.
   - **Visitor stats**: "how many people visited this week? did anyone call?" (`spoken_read_stats`). Counts visits to the published page plus taps on the call and Get directions buttons, per day, in `data/stats.json`. Bots and curl aren't counted.
   - **Google-ready pages**: every published page gets a search description, a link-preview card (title, description, header photo) and a schema.org LocalBusiness record with address, phone, opening hours and menu prices, so it can show up properly in Google Search and Maps.
+  - **Other languages**: "add a Punjabi version" (`spoken_get_texts_to_translate` → VoiceOS translates → `spoken_add_language`). Visitors switch in the menu bar (`?lang=pa`); Arabic, Urdu, Persian and Hebrew display right-to-left.
+  - **Website check**: "how's my website looking? what should I add next?" (`spoken_review_site`): a score out of 100 and the three changes that would help most, each with a sentence to say.
+- VoiceOS cards (`voiceos-integration/glance.mjs`): every tool returns a result card in VoiceOS's format (stats with a 7-day chart, before → after prices, orders, messages, recent changes, the live link), checked against VoiceOS's limits by `checkGlance`. Confirmation cards appear before building a new site, starting over, publishing and removing a language; build the manifest with `SPOKEN_NO_CONFIRM=1` to leave them out.
 - VoiceOS's own AI writes the copy and fills the tool arguments, so Spoken needs no LLM API key.
 
 ## Test without VoiceOS

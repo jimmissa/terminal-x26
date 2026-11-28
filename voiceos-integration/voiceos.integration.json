@@ -74,6 +74,53 @@
           "business_name",
           "business_type"
         ]
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Build a new website",
+          "children": [
+            {
+              "type": "text",
+              "text": "Check the name before it goes on the site. If there is already a site, it is saved as an autosave version first.",
+              "variant": "caption"
+            },
+            {
+              "type": "textField",
+              "bind": "business_name",
+              "label": "Business name",
+              "required": true
+            },
+            {
+              "type": "textField",
+              "bind": "business_type",
+              "label": "What the business is",
+              "required": true
+            },
+            {
+              "type": "textField",
+              "bind": "city",
+              "label": "City"
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Build the site",
+                  "role": "confirm",
+                  "color": "accent"
+                }
+              ]
+            }
+          ]
+        }
       }
     },
     {
@@ -83,6 +130,36 @@
       "inputSchema": {
         "type": "object",
         "properties": {}
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Start over?",
+          "children": [
+            {
+              "type": "text",
+              "text": "This clears the whole website and goes back to the blank screen. Say “undo” to bring it back.",
+              "variant": "body"
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Clear the website",
+                  "role": "confirm",
+                  "color": "accent"
+                }
+              ]
+            }
+          ]
+        }
       }
     },
     {
@@ -778,6 +855,15 @@
       }
     },
     {
+      "name": "spoken_review_site",
+      "title": "Check my website",
+      "description": "Look over the Spoken website the way a customer would and say how ready it is (a score out of 100) and the three changes that would help most, each with a sentence the owner can simply say to do it. Also mentions what's going well (visits, messages, orders). Use for \"how's my website looking?\", \"what should I add next?\", \"is my site ready?\", \"read me my site\". Offer to make the first suggestion.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "name": "spoken_get_texts_to_translate",
       "title": "Get text to translate",
       "description": "Step 1 of adding another language to the Spoken website (\"add a Punjabi version\", \"make the site available in French\", \"update the Spanish version\"). Returns every piece of English text on the site as { key, text }: the owner's own text and the page's fixed labels (keys starting ui:). With code, returns only what that language is still missing. Then translate them yourself and call spoken_add_language.",
@@ -851,6 +937,36 @@
             "type": "string"
           }
         }
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Remove a language",
+          "children": [
+            {
+              "type": "text",
+              "text": "Visitors will no longer be able to read the site in {{language}}.",
+              "variant": "body"
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Remove {{language}}",
+                  "role": "confirm",
+                  "color": "accent"
+                }
+              ]
+            }
+          ]
+        }
       }
     },
     {
@@ -913,6 +1029,36 @@
       "inputSchema": {
         "type": "object",
         "properties": {}
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Publish the website?",
+          "children": [
+            {
+              "type": "text",
+              "text": "Anyone with the link or QR code will see the site as it is now.",
+              "variant": "body"
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Publish",
+                  "role": "confirm",
+                  "color": "accent"
+                }
+              ]
+            }
+          ]
+        }
       }
     }
   ]

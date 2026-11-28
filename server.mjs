@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage, saveVersion, loadVersion, deleteVersion, versionSummaries, deleteUpload, listChanges, goBack, recordStat, readStats } from "./lib/store.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
+import { reviewSite } from "./lib/review.mjs";
 import { renderDocument, textsToTranslate, THEMES, themeVars, SITE_CSS, FONTS_URL } from "./public/render.mjs";
 import { renderCheckout, renderOrderPage } from "./public/shop.mjs";
 import { createOrder, listOrders, getOrder, emailHtmlFor } from "./lib/orders.mjs";
@@ -138,6 +139,11 @@ const server = http.createServer(async (req, res) => {
       if (!cur) return send(res, 200, { ok: false, message: "There's no site yet." });
       const lang = url.searchParams.get("lang");
       return send(res, 200, { ok: true, texts: textsToTranslate(cur, lang), languages: Object.keys(cur.translations || {}) });
+    }
+    if (p === "/api/review" && req.method === "GET") {
+      const cur = loadSite();
+      const slug = cur ? cur.published?.slug || slugify(cur.business.name) : "";
+      return send(res, 200, { ok: true, review: reviewSite(cur, { stats: cur?.published ? readStats(slug) : null, messages: listMessages().filter((m) => m.site === cur?.business.name), orders: listOrders().filter((o) => o.site === cur?.business.name) }) });
     }
     if (p === "/api/history" && req.method === "GET") return send(res, 200, { versions: listChanges(url.searchParams.get("limit")) });
     // Visitor stats for the published page. Taps on call/directions buttons arrive as beacons from the page.

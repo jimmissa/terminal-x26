@@ -4,6 +4,11 @@
 const SECTION = { type: "string", description: "Which section, as the user said it: header, banner, about, menu, services, prices, gallery, photos, reviews, hours, map, call button, contact. Use \"that\" for the section just changed." };
 const THEME_ENUM = ["warm", "fresh", "bold", "elegant", "playful", "minimal", "ocean"];
 
+// Confirmation cards (docs.voiceos.com/integrations/confirmations.md): VoiceOS shows these before the tool runs.
+// Only on big, hard-to-reverse actions, so everyday edits stay instant.
+const confirm = (title, children, action) => ({ schemaVersion: 1, root: { type: "card", title, children, footer: [{ type: "actions", items: [{ label: "Cancel", role: "cancel" }, { label: action, role: "confirm", color: "accent" }] }] } });
+const say = (text, variant = "body") => ({ type: "text", text, variant });
+
 export const TOOLS = [
   {
     name: "spoken_create_site", op: "create_site", title: "Build a new website",
@@ -15,11 +20,13 @@ export const TOOLS = [
       tagline: { type: "string", description: "A short, friendly one-line tagline for the business (write one if the user didn't)." },
       theme: { type: "string", enum: THEME_ENUM, description: "Optional look. Omit to pick one that suits the business." },
     }, required: ["business_name", "business_type"] },
+    confirmation: confirm("Build a new website", [say("Check the name before it goes on the site. If there is already a site, it is saved as an autosave version first.", "caption"), { type: "textField", bind: "business_name", label: "Business name", required: true }, { type: "textField", bind: "business_type", label: "What the business is", required: true }, { type: "textField", bind: "city", label: "City" }], "Build the site"),
   },
   {
     name: "spoken_start_over", op: "start_over", title: "Start over",
     description: "Wipe the Spoken website completely and return to the empty starting screen: no business, no header, nothing. Use for \"start over\", \"reset\", \"blank canvas\", \"clear everything\", \"from scratch\". Never remove sections one by one to clear the site. Afterwards, the user describes their business and you call spoken_create_site. \"Undo\" brings the old site back.",
     inputSchema: { type: "object", properties: {} },
+    confirmation: confirm("Start over?", [say("This clears the whole website and goes back to the blank screen. Say “undo” to bring it back.")], "Clear the website"),
   },
   {
     name: "spoken_show_site", op: "show", title: "Describe the website",
@@ -226,6 +233,11 @@ export const TOOLS = [
     inputSchema: { type: "object", properties: {} },
   },
   {
+    name: "spoken_review_site", op: "review", title: "Check my website",
+    description: "Look over the Spoken website the way a customer would and say how ready it is (a score out of 100) and the three changes that would help most, each with a sentence the owner can simply say to do it. Also mentions what's going well (visits, messages, orders). Use for \"how's my website looking?\", \"what should I add next?\", \"is my site ready?\", \"read me my site\". Offer to make the first suggestion.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
     name: "spoken_get_texts_to_translate", op: "texts", title: "Get text to translate",
     description: "Step 1 of adding another language to the Spoken website (\"add a Punjabi version\", \"make the site available in French\", \"update the Spanish version\"). Returns every piece of English text on the site as { key, text }: the owner's own text and the page's fixed labels (keys starting ui:). With code, returns only what that language is still missing. Then translate them yourself and call spoken_add_language.",
     inputSchema: { type: "object", properties: { code: { type: "string", description: "Language code (pa, fr, es, zh, ar, hi, ur, tl…) to get only what's missing for it." } } },
@@ -244,6 +256,7 @@ export const TOOLS = [
     name: "spoken_remove_language", op: "remove_language", title: "Remove a language",
     description: "Remove a translated version of the Spoken website (\"remove the French version\").",
     inputSchema: { type: "object", properties: { language: { type: "string" }, code: { type: "string" } } },
+    confirmation: confirm("Remove a language", [say("Visitors will no longer be able to read the site in {{language}}.")], "Remove {{language}}"),
   },
   {
     name: "spoken_read_stats", op: "stats", title: "Visitor stats",
@@ -273,5 +286,6 @@ export const TOOLS = [
     name: "spoken_publish", op: "publish", title: "Publish the website",
     description: "Publish the Spoken website so it is live at a shareable link with a QR code.",
     inputSchema: { type: "object", properties: {} },
+    confirmation: confirm("Publish the website?", [say("Anyone with the link or QR code will see the site as it is now.")], "Publish"),
   },
 ];

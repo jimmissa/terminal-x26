@@ -9,6 +9,7 @@ import { homedir } from "node:os";
 import { join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TOOLS as INITIAL_TOOLS } from "./tools.mjs";
+import { buildGlance } from "./glance.mjs";
 
 // The tool list reloads itself when tools.mjs changes, and VoiceOS is told to re-read it,
 // so new tools work without reconnecting the integration.
@@ -82,7 +83,15 @@ async function callApp(op: string, args: Record<string, unknown>): Promise<Resul
       const line = (x: { visits: number; calls: number; directions: number }) => `${n(x.visits, "visit")}, ${n(x.calls, "call tap")}, ${n(x.directions, "directions tap")}`;
       const message = !r.published ? "The site isn't published yet, so there are no visitor stats. Say “publish it” to go live."
         : `Today: ${line(r.today)}. Last 7 days: ${line(r.last_7_days)}.`;
-      return { ok: true, message, site: { today: r.today, last_7_days: r.last_7_days, all_time: r.all_time, by_day: r.by_day } };
+      return { ok: true, message, site: { published: !!r.published, today: r.today, last_7_days: r.last_7_days, all_time: r.all_time, by_day: r.by_day } };
+    } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
+  }
+  if (op === "review") {
+    try {
+      const r = await fetch(`${APP_URL}/api/review`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+      const v = r.review;
+      const tips = v.suggestions.map((s: any, i: number) => `${i + 1}. ${s.title}: ${s.why} (say: “${s.say}”)`).join(" ");
+      return { ok: true, message: `${v.verdict}, ${v.score}/100.${v.good.length ? ` Going well: ${v.good.join(", ")}.` : ""} ${v.suggestions.length ? `Best next steps: ${tips}` : "Nothing important is missing."}`, site: v };
     } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
   }
   if (op === "texts") {
@@ -144,6 +153,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: TOOLS.map(({ name, title, description, inputSchema }) => ({ name, title, description, inputSchema })),
 }));
 
+function glance(tool: { op: string; title: string }, r: Result, args: Record<string, unknown>) {
+  try { return buildGlance({ op: tool.op, title: tool.title, ok: r.ok, message: r.message, site: r.site, change: r.change, args }); }
+  catch { return [{ type: "header", icon: r.ok ? "check" : "x", title: (r.ok ? r.message : "Couldn't do that").slice(0, 59) || "Spoken" }]; }
+}
+
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const tool = TOOLS.find((t) => t.name === req.params.name);
   if (!tool) return { content: [{ type: "text", text: JSON.stringify({ ok: false, error: `Unknown tool ${req.params.name}` }) }], isError: true };
@@ -152,8 +166,8 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     ok: r.ok,
     message: r.message,
     ...(r.site ? { site: r.site } : {}),
-    // VoiceOS draws this as a card in the notch; the model reads the fields above.
-    _voiceos_glance: { blocks: [{ type: "header", title: r.message.slice(0, 80), icon: r.ok ? "globe" : "alert" }] },
+    // VoiceOS draws this as a card in the notch and removes it before the model reads the fields above.
+    _voiceos_glance: { blocks: glance(tool, r, req.params.arguments || {}) },
   };
   return { content: [{ type: "text", text: JSON.stringify(body) }], isError: !r.ok };
 });
