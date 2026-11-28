@@ -63,6 +63,7 @@ export const TOOLS = [
       heading: { type: "string" }, subheading: { type: "string" },
       body: { type: "string", description: "Body text; for a banner, the announcement text." },
       button: { type: "string", description: "Button label." },
+      button_link: { type: "string", description: "Where the button goes: a page name (\"Let's Talk\"), a section (\"menu\", \"contact form\"), a web address, or \"default\"." },
       until: { type: "string", description: "Banners only: new end date (YYYY-MM-DD or ISO date-time), or \"none\" to keep the banner up for good." },
     }, required: ["section"] },
   },
@@ -148,8 +149,22 @@ export const TOOLS = [
     } },
   },
   {
+    name: "spoken_add_page", op: "add_page", title: "Add a page",
+    description: "Create a new, separate page on the Spoken website directly, even with nothing on it yet (a blank page with just its title), e.g. \"add a blank page called Let's Talk\", \"make a new Careers page\". It gets a link in the site's top bar. Set link_button to make the header's main button open it. Afterwards, add sections to it with spoken_add_section (page = the page name) or move existing ones with spoken_set_page.",
+    inputSchema: { type: "object", properties: {
+      name: { type: "string", description: "The page name as the owner said it, e.g. Let's Talk." },
+      link_button: { type: "boolean", description: "true to make the header's main button open this page." },
+      button_label: { type: "string", description: "Optional new label for that button." },
+    }, required: ["name"] },
+  },
+  {
+    name: "spoken_remove_page", op: "remove_page", title: "Remove a page",
+    description: "Remove a separate page from the Spoken website; any sections on it move back to the home page.",
+    inputSchema: { type: "object", properties: { page: { type: "string" } }, required: ["page"] },
+  },
+  {
     name: "spoken_set_page", op: "set_page", title: "Move to its own page",
-    description: "Put a section of the Spoken website on its own separate page (the site gets page links in its top bar, and the published site gets a link per page), or move it back to the home page. Use for \"put the menu on a separate page\", \"make a separate page for the shop\", \"move our story to an About page\", \"bring the menu back to the main page\". Several sections can share a page by giving the same page name. To ADD a new section on its own page, use spoken_add_section with page.",
+    description: "Put a section of the Spoken website on its own separate page (the site gets page links in its top bar, and the published site gets a link per page), or move it back to the home page. Use for \"put the menu on a separate page\", \"make a separate page for the shop\", \"move our story to an About page\", \"bring the menu back to the main page\". Several sections can share a page by giving the same page name. To ADD a new section on its own page, use spoken_add_section with page. To create an empty page, use spoken_add_page.",
     inputSchema: { type: "object", properties: {
       section: { type: "string", description: "Which section (menu, shop, about, gallery, reviews, map, hours, contact form…)." },
       page: { type: "string", description: "Page name, \"own\" to name it after the section, or \"home\" to move it back." },

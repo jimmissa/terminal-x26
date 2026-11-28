@@ -1,5 +1,5 @@
 // Live editor: listens for site changes from the server and redraws the preview instantly.
-import { renderBody, SITE_CSS, FONTS_URL, THEMES, activateAnimations, wireForms, wireShop, wireA11y } from "/render.mjs";
+import { renderBody, SITE_CSS, FONTS_URL, THEMES, activateAnimations, wireForms, wireShop, wireA11y, sitePages } from "/render.mjs";
 
 const $ = (id) => document.getElementById(id);
 const LIVE_ONLY = location.pathname === "/live";
@@ -29,7 +29,7 @@ const revealed = new Set(); // sections already revealed, so redraws don't repla
 function draw() {
   $("empty").style.display = site ? "none" : "";
   stopEffects();
-  if (site && currentPage && !site.sections.some((s) => s.page === currentPage)) currentPage = null;
+  if (site && currentPage && !sitePages(site).some((p) => p.slug === currentPage)) currentPage = null;
   $("siteMount").innerHTML = site ? renderBody(site, new URLSearchParams(location.search).get("lang"), currentPage) : "";
   drawPageTabs();
   const root = $("siteMount").firstElementChild;
@@ -394,7 +394,7 @@ function connect() {
     lastBeat = Date.now();
     const { site: next } = JSON.parse(e.data);
     const prev = site;
-    { const c = next?.lastChange; const sec = c && next.sections.find((x) => x.id === c.sectionId); if (sec) currentPage = sec.page || null; }
+    { const c = next?.lastChange; const sec = c && next.sections.find((x) => x.id === c.sectionId); if (sec) currentPage = sec.page || null; else if (c && c.page !== undefined) currentPage = c.page || null; }
     if (!next && prev && seenChange !== null) { feed.unshift({ text: "Started over: blank canvas", at: new Date() }); site = null; draw(); drawFeed(); showToast("Started over: blank canvas"); return; }
     const change = next?.lastChange;
     const isNew = !!change && seenChange !== null && change.at !== seenChange;
@@ -424,10 +424,11 @@ loadUploads();
 
 // ---- Pages: tabs above the preview; links between pages switch the preview instead of navigating ----
 function drawPageTabs() {
-  const pages = site ? [...new Set(site.sections.filter((x) => x.page).map((x) => x.page))] : [];
+  const pageList = site ? sitePages(site) : [];
+  const pages = pageList.map((p) => p.slug);
   let bar = document.getElementById("pageTabs");
   if (!bar) { bar = document.createElement("div"); bar.id = "pageTabs"; bar.className = "page-tabs"; $("url").after(bar); }
-  bar.innerHTML = pages.length ? [null, ...pages].map((p) => `<button data-page="${p || ""}" class="${(p || null) === currentPage ? "on" : ""}">${p ? p.replace(/-/g, " ") : "Home"}</button>`).join("") : "";
+  bar.innerHTML = pages.length ? [null, ...pages].map((p) => `<button data-page="${p || ""}" class="${(p || null) === currentPage ? "on" : ""}">${p ? escapeHtml(pageList.find((x) => x.slug === p).label) : "Home"}</button>`).join("") : "";
   const slugName = site ? (site.published?.slug || slug(site.business.name)) : "your-business";
   $("url").textContent = `spoken.site/${slugName}${currentPage ? `/${currentPage}` : ""}`;
 }

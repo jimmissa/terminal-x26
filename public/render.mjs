@@ -58,7 +58,7 @@ function section(s, site) {
         <p class="eyebrow">${esc([b.type, b.city].filter(Boolean).join(" · "))}</p>
         <h1>${esc(s.heading)}</h1>
         ${s.subheading ? `<p class="lead">${esc(s.subheading)}</p>` : ""}
-        ${s.button && ctaHref(site) ? `<a class="btn" href="${ctaHref(site)}">${esc(s.button)}</a>` : ""}
+        ${s.button && buttonHref(site, s) ? `<a class="btn" ${linkAttrs(buttonHref(site, s))}>${esc(s.button)}</a>` : ""}
       </div></section>`;
     case "announcement": return `<section ${attrs}><div class="wrap"><p><span class="spark" aria-hidden="true">✦</span>${esc(s.text)}<span class="spark" aria-hidden="true">✦</span></p></div></section>`;
     case "about": return `<section ${attrs}><div class="wrap about-grid">
@@ -130,18 +130,38 @@ function ctaHref(site) {
 // ---- Pages: a section with s.page lives on its own page (?page=<slug>); everything else is the home page ----
 export const pageLabel = (slug) => String(slug || "").replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 export function sitePages(site) {
-  const seen = [];
-  for (const s of site.sections) if (s.page && !seen.includes(s.page)) seen.push(s.page);
-  return seen.map((slug) => ({ slug, label: pageLabel(slug) }));
+  const named = (site.pages || []).map((p) => ({ slug: p.slug, label: p.label || pageLabel(p.slug) }));
+  for (const s of site.sections) if (s.page && !named.some((p) => p.slug === s.page)) named.push({ slug: s.page, label: pageLabel(s.page) });
+  return named;
 }
+// Where a button goes: "page:<slug>", "#<section type>", or a web address. Returns { href, page } for the current view.
+function linkTarget(site, link) {
+  if (!link) return null;
+  if (link.startsWith("page:")) { const slug = link.slice(5); return { href: `?page=${slug}`, page: slug }; }
+  if (/^https?:\/\//.test(link)) return { href: link };
+  if (link.startsWith("#")) {
+    const sec = (site._all || site.sections).find((x) => x.type === link.slice(1));
+    if (sec?.page && sec.page !== site._page) return { href: `?page=${sec.page}`, page: sec.page };
+    if (!sec?.page && site._page) return { href: `?page=${link}`, page: "" };
+    return { href: link };
+  }
+  return null;
+}
+function buttonHref(site, hero) {
+  const t = hero && linkTarget(site, hero.buttonLink);
+  if (t) return t;
+  const h = ctaHref(site);
+  return h ? { href: h, page: h.startsWith("?page=") ? h.slice(6) : undefined } : null;
+}
+const linkAttrs = (t) => `href="${esc(t.href)}"${t.page !== undefined ? ` data-page="${esc(t.page)}"` : ""}${/^https?:/.test(t.href) ? ` target="_blank" rel="noopener"` : ""}`;
 export function pageView(site, page) {
   const pages = sitePages(site);
   if (!pages.length) return site;
   const cur = pages.some((p) => p.slug === page) ? page : null;
   const t = ["shop", "menu", "form", "call", "contact", "map", "hours"].map((x) => site.sections.find((s) => s.type === x)).find(Boolean);
-  const v = { ...site, _pages: pages, _page: cur, _cta: t ? (t.page ? `?page=${t.page}` : cur ? "?page=" : `#${t.type}`) : "" };
+  const v = { ...site, _all: site.sections, _pages: pages, _page: cur, _cta: t ? (t.page ? `?page=${t.page}` : cur ? "?page=" : `#${t.type}`) : "" };
   v.sections = cur
-    ? [{ id: `page-${cur}`, type: "pagetitle", heading: pageLabel(cur) }, ...site.sections.filter((s) => s.page === cur)]
+    ? [{ id: `page-${cur}`, type: "pagetitle", heading: pages.find((p) => p.slug === cur).label }, ...site.sections.filter((s) => s.page === cur)]
     : site.sections.filter((s) => !s.page);
   return v;
 }
@@ -272,7 +292,7 @@ function renderBodyIn(site, lang) {
   const acc = site.accessibility || {};
   return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}${acc.text && acc.text !== "normal" ? ` text-${esc(acc.text)}` : ""}" style="${themeVars(site.theme, site.colors)}${Number(site.scale) && site.scale !== 1 ? `zoom:${Number(site.scale)};` : ""}"${lang ? ` lang="${esc(lang)}" dir="${isRtl(lang) ? "rtl" : "ltr"}"` : ""}>
   <a class="skip" href="#main">Skip to content</a>
-  <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav aria-label="Sections">${navLinks}</nav>${languageSwitch(site, lang)}${cta && ctaHref(site) ? `<a class="btn small" href="${ctaHref(site)}">${esc(cta)}</a>` : ""}</div></header>
+  <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav aria-label="Sections">${navLinks}</nav>${languageSwitch(site, lang)}${cta && buttonHref(site, (site._all || site.sections).find((x) => x.type === "hero")) ? `<a class="btn small" ${linkAttrs(buttonHref(site, (site._all || site.sections).find((x) => x.type === "hero")))}>${esc(cta)}</a>` : ""}</div></header>
   ${textStyleCss(".site", site.textStyle)}
   <main id="main" tabindex="-1">${site.sections.filter((s) => !bannerExpired(s)).map((s) => textStyleCss(`.site [data-section="${esc(s.id)}"]`, s.textStyle) + section(s, site)).join("\n")}</main>
   ${site.sections.some((s) => s.type === "call") && b.phone ? `<a class="float-call" href="tel:${esc(b.phone.replace(/[^+\d]/g, ""))}">📞 Call now</a>` : ""}
