@@ -392,7 +392,8 @@ function connect() {
   es.addEventListener("uploads", (e) => drawUploads(JSON.parse(e.data).uploads));
   es.onmessage = (e) => {
     lastBeat = Date.now();
-    const { site: next } = JSON.parse(e.data);
+    const { site: next, history } = JSON.parse(e.data);
+    drawHistory(history);
     const prev = site;
     { const c = next?.lastChange; const sec = c && next.sections.find((x) => x.id === c.sectionId); if (sec) currentPage = sec.page || null; else if (c && c.page !== undefined) currentPage = c.page || null; }
     if (!next && prev && seenChange !== null) { feed.unshift({ text: "Started over: blank canvas", at: new Date() }); site = null; draw(); drawFeed(); showToast("Started over: blank canvas"); return; }
@@ -417,6 +418,19 @@ document.addEventListener("click", (e) => {
   }
 });
 $("undoBtn").onclick = () => op("undo");
+$("redoBtn").onclick = () => op("redo");
+// ⌘Z / Ctrl+Z undo, ⇧⌘Z / Ctrl+Y redo (not while typing in a field)
+document.addEventListener("keydown", (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.target.closest?.("input, textarea, [contenteditable]")) return;
+  const k = e.key.toLowerCase();
+  if (k === "z" && !e.shiftKey) { e.preventDefault(); op("undo"); }
+  else if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); op("redo"); }
+});
+function drawHistory(h) {
+  if (!h) return;
+  $("undoBtn").disabled = !h.undo; $("redoBtn").disabled = !h.redo;
+  $("undoN").textContent = h.undo ? h.undo : ""; $("redoN").textContent = h.redo ? h.redo : "";
+}
 $("resetBtn").onclick = () => site && op("start_over");
 $("publishBtn").onclick = () => site && op("publish");
 connect();

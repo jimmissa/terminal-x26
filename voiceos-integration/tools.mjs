@@ -369,6 +369,11 @@ export const TOOLS = [
     } },
   },
   {
+    name: "spoken_redo", op: "redo", title: "Redo",
+    description: "Redo the change that was just undone on the Spoken website (\"redo\", \"put that back\", \"actually keep it\"). Can be repeated to step forward through several undone changes.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
     name: "spoken_undo", op: "undo", title: "Undo",
     description: "Undo the last change to the Spoken website.",
     inputSchema: { type: "object", properties: {} },

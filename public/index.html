@@ -19,7 +19,9 @@
         <button data-device="desktop" class="on">Desktop</button><button data-device="phone">Phone</button>
       </div>
       <button id="resetBtn" class="ghost" title="Wipe everything and go back to the empty screen">⟲ Start over</button>
-      <button id="undoBtn" class="ghost" title="Undo the last change">↶ Undo</button>
+      <div class="seg hist" role="group" aria-label="History">
+        <button id="undoBtn" title="Undo (⌘Z)">↶ Undo <span id="undoN" class="n"></span></button><button id="redoBtn" title="Redo (⇧⌘Z)">Redo ↷ <span id="redoN" class="n"></span></button>
+      </div>
       <button id="publishBtn" class="primary">Publish</button>
     </div>
   </header>

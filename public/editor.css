@@ -177,3 +177,7 @@ body.live-only .frame{border-radius:0;max-width:none;box-shadow:none}
 .page-tabs{display:flex;gap:4px;margin-left:10px}
 .page-tabs button{background:#fff;border:1px solid #d9d9e0;border-radius:7px;padding:3px 10px;font-size:12px;color:#555;text-transform:capitalize}
 .page-tabs button.on{background:#14141c;color:#fff;border-color:#14141c}
+
+.seg.hist button{color:var(--fg);display:inline-flex;align-items:center;gap:5px}
+.seg.hist button:disabled{color:#55556a;cursor:default}
+.seg.hist .n{font-size:10.5px;color:var(--mute);min-width:0}

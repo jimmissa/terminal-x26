@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage, saveVersion, loadVersion, deleteVersion, versionSummaries, deleteUpload, listChanges, goBack, recordStat, readStats } from "./lib/store.mjs";
+import { ROOT, DATA, UPLOADS, loadSite, commit, undo, redo, historyCounts, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage, saveVersion, loadVersion, deleteVersion, versionSummaries, deleteUpload, listChanges, goBack, recordStat, readStats } from "./lib/store.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
 import { showOptions, chooseOption, closeOptions, loadOptions, publicOptions } from "./lib/options.mjs";
 import { reviewSite } from "./lib/review.mjs";
@@ -39,7 +39,7 @@ const VERSION = String(Math.max(...fs.readdirSync(path.join(ROOT, "public")).map
 let lastSent = "";
 function broadcast() {
   const site = loadSite();
-  const payload = JSON.stringify({ site });
+  const payload = JSON.stringify({ site, history: historyCounts() });
   if (payload === lastSent) return;
   lastSent = payload;
   for (const res of clients) res.write(`data: ${payload}\n\n`);
@@ -56,6 +56,7 @@ const readBody = (req) => new Promise((ok) => { let b = ""; req.on("data", (c) =
 
 function runOp(op, args) {
   if (op === "undo") return undo();
+  if (op === "redo") return redo();
   if (op === "publish") return publish(baseUrl());
   if (op === "start_over") return startOver();
   if (op === "load_version") return loadVersion(args?.version);
@@ -82,7 +83,7 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "access-control-allow-origin": "*" });
       res.write(`event: version\ndata: ${JSON.stringify({ version: VERSION })}\n\n`);
-      res.write(`data: ${JSON.stringify({ site: loadSite() })}\n\n`);
+      res.write(`data: ${JSON.stringify({ site: loadSite(), history: historyCounts() })}\n\n`);
       if (loadOptions()) res.write(`event: options\ndata: ${JSON.stringify({ options: publicOptions() })}\n\n`);
       res._local = isLocal(req);
       clients.add(res);
