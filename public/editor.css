@@ -74,5 +74,6 @@ body.live-only .frame{border-radius:0;max-width:none;box-shadow:none}
 .photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;cursor:grab;box-shadow:0 0 0 1px #2a2a37}
 .photos img:hover{box-shadow:0 0 0 2px var(--hi)}
 .site .s.drop-target{outline:4px dashed var(--hi,#8b7bff);outline-offset:-10px}
+.site .s.drop-target.to-gallery::after{content:"Drop to add to your gallery"}
 .site .s.drop-target::after{content:"Drop to use this photo here";position:absolute;top:18px;left:50%;transform:translateX(-50%);background:#14141c;color:#fff;padding:8px 14px;border-radius:999px;font:600 14px Inter,system-ui,sans-serif;z-index:9}
 .uploading{opacity:.6}

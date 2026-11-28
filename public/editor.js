@@ -93,9 +93,15 @@ $("drop").addEventListener("dragleave", () => $("drop").classList.remove("over")
 $("drop").addEventListener("drop", (e) => { e.preventDefault(); $("drop").classList.remove("over"); [...e.dataTransfer.files].forEach((f) => upload(f)); });
 $("photos").addEventListener("dragstart", (e) => { if (e.target.dataset.url) e.dataTransfer.setData("text/x-spoken-photo", e.target.dataset.url); });
 
-const targetSection = (e) => { const el = e.target.closest?.("[data-section]"); return el && PHOTO_SECTIONS.includes(el.id) ? el : null; };
+const targetSection = (e) => e.target.closest?.("[data-section]") || null;
+// Header and About take the photo where it's dropped; anywhere else it goes into the gallery (created if needed).
+const dropSection = (el) => (PHOTO_SECTIONS.includes(el.id) ? el.dataset.section : "gallery");
 let lastTarget = null;
-const setTarget = (el) => { if (lastTarget && lastTarget !== el) lastTarget.classList.remove("drop-target"); if (el) el.classList.add("drop-target"); lastTarget = el; };
+const setTarget = (el) => {
+  if (lastTarget && lastTarget !== el) lastTarget.classList.remove("drop-target", "to-gallery");
+  if (el) el.classList.add("drop-target"), el.classList.toggle("to-gallery", !PHOTO_SECTIONS.includes(el.id));
+  lastTarget = el;
+};
 $("viewport").addEventListener("dragover", (e) => { const el = targetSection(e); if (el) { e.preventDefault(); setTarget(el); } else setTarget(null); });
 $("viewport").addEventListener("dragleave", (e) => { if (!$("viewport").contains(e.relatedTarget)) setTarget(null); });
 $("viewport").addEventListener("drop", (e) => {
@@ -103,8 +109,9 @@ $("viewport").addEventListener("drop", (e) => {
   if (!el) return;
   e.preventDefault();
   const url = e.dataTransfer.getData("text/x-spoken-photo");
-  if (url) op("set_image", { section: el.dataset.section, photo: url });
-  else [...e.dataTransfer.files].slice(0, el.id === "gallery" ? 6 : 1).forEach((f) => upload(f, el.dataset.section));
+  const target = dropSection(el);
+  if (url) op("set_image", { section: target, photo: url });
+  else [...e.dataTransfer.files].slice(0, target === "gallery" ? 6 : 1).reduce((p, f) => p.then(() => upload(f, target)), Promise.resolve());
 });
 // Keep the browser from opening a photo dropped anywhere else.
 window.addEventListener("dragover", (e) => e.preventDefault());

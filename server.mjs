@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, addPhotoFromFile } from "./lib/store.mjs";
+import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads } from "./lib/store.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
 import { renderDocument } from "./public/render.mjs";
 
@@ -39,7 +39,6 @@ function runOp(op, args) {
   if (op === "undo") return undo();
   if (op === "publish") return publish(baseUrl());
   if (op === "start_over") return startOver();
-  if (op === "photo_file") { const r = addPhotoFromFile(args); for (const c of clients) c.write(`event: uploads\ndata: ${JSON.stringify({ uploads: listUploads() })}\n\n`); return r; }
   if (op === "reset") { reset(); return { site: null, change: { summary: "Cleared the site" } }; }
   return commit(op, args || {});
 }

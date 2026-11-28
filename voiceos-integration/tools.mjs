@@ -108,7 +108,7 @@ export const TOOLS = [
   },
   {
     name: "spoken_add_my_photo", op: "photo_file", title: "Use my own photo",
-    description: "Put one of the owner's own photos from this Mac onto the Spoken website (header, about or gallery). Use for \"use the photo I just downloaded\", \"put the newest picture on my desktop in the header\", \"use patio.jpg from Downloads\", or a file the user dropped into this conversation (pass its full path). Without a path, it takes the newest image in the folder, or the newest whose name contains `name`. iPhone HEIC photos are converted automatically.",
+    description: "Upload one of the owner's own photos from this Mac to the Spoken website: the header, the About section, or the gallery (a gallery or About section is created if the site doesn't have one yet). Use for \"use the photo I just downloaded\", \"put the newest picture on my desktop in the header\", \"use patio.jpg from Downloads\", or a file the user dropped into this conversation (pass its full path). Without a path, it takes the newest image in the folder, or the newest whose name contains `name`. iPhone HEIC photos are converted automatically.",
     inputSchema: { type: "object", properties: {
       path: { type: "string", description: "Full path to the image, if known (e.g. a file the user dragged in)." },
       folder: { type: "string", enum: ["downloads", "desktop", "pictures"], description: "Where to look when no path is given. Default downloads." },
