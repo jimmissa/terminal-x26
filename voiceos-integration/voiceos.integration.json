@@ -409,6 +409,28 @@
       }
     },
     {
+      "name": "spoken_resize",
+      "title": "Resize",
+      "description": "Make one section of the Spoken website, or the whole site, bigger or smaller: its text, spacing and (for the header) height. Use for \"make the reviews a little smaller\", \"zoom in on the header\", \"make the landing page bigger\" (the landing page = the header), \"make everything a bit smaller\", \"reset the size\". Call once per section.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "description": "Which section (header, reviews, menu, shop…), \"that\" for the last one changed, or \"site\" for the whole site."
+          },
+          "size": {
+            "type": "string",
+            "description": "bigger, smaller, a little bigger, a little smaller, much bigger, much smaller, a percentage like 120%, or reset."
+          }
+        },
+        "required": [
+          "section",
+          "size"
+        ]
+      }
+    },
+    {
       "name": "spoken_move_section",
       "title": "Move a section",
       "description": "Move a section of the Spoken website up, down, to the top or bottom, or before/after another section.",

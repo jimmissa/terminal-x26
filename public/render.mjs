@@ -48,7 +48,8 @@ function themeBase(t) {
 function section(s, site) {
   const b = site.business;
   const LABELS = { shop: "Shop", video: "Video", form: "Contact form", scene: "Animated scene", hero: "Header", announcement: "Banner", about: "About", menu: "Menu", gallery: "Gallery", testimonials: "Reviews", hours: "Opening hours", map: "Map", call: "Click-to-call", contact: "Contact" };
-  const attrs = `class="s s-${s.type}" data-section="${esc(s.id)}" data-label="${LABELS[s.type] || s.type}" id="${esc(s.type)}"`;
+  const k = Number(s.scale) && Number(s.scale) !== 1 ? Number(s.scale) : 0;
+  const attrs = `class="s s-${s.type}${k ? " scaled" : ""}" data-section="${esc(s.id)}" data-label="${LABELS[s.type] || s.type}" id="${esc(s.type)}"${k ? ` style="--k:${k}"` : ""}`;
   switch (s.type) {
     case "hero": return `<section ${attrs}>
       ${s.video ? `<video class="hero-bg hero-video" autoplay muted loop playsinline ${s.poster ? `poster="${esc(s.poster)}"` : ""} src="${esc(s.video)}"></video>` : `<div class="hero-bg" style="background-image:url('${photo(s.image)}')"></div>`}<div class="hero-overlay"></div>${s.scene ? renderScene(s.scene, "header") : ""}
@@ -131,7 +132,7 @@ export function renderBody(site) {
     .filter((l) => !seenNav.has(l.label) && seenNav.add(l.label)).slice(0, 6)
     .map((l) => `<a href="#${l.type}">${esc(l.label)}</a>`).join("");
   const cta = site.sections.find((s) => s.type === "hero")?.button;
-  return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}" style="${themeVars(site.theme, site.colors)}">
+  return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}" style="${themeVars(site.theme, site.colors)}${Number(site.scale) && site.scale !== 1 ? `zoom:${Number(site.scale)};` : ""}">
   <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${cta && ctaHref(site) ? `<a class="btn small" href="${ctaHref(site)}">${esc(cta)}</a>` : ""}</div></header>
   ${site.sections.map((s) => section(s, site)).join("\n")}
   ${site.sections.some((s) => s.type === "call") && b.phone ? `<a class="float-call" href="tel:${esc(b.phone.replace(/[^+\d]/g, ""))}">📞 Call now</a>` : ""}
@@ -161,6 +162,10 @@ export const SITE_CSS = `
 .site .nav .logo{font-size:22px;margin-right:auto}
 .site .nav nav{display:flex;gap:22px;font-size:15px;color:var(--muted)}
 .site .nav nav a:hover{color:var(--text)}
+/* sizes set by voice ("make the reviews smaller", "zoom in on the header") */
+.site .s.scaled>.wrap,.site .s-hero.scaled .hero-inner{zoom:var(--k)}
+.site .s.scaled:not(.s-hero):not(.s-announcement){padding-top:calc(88px * var(--k));padding-bottom:calc(88px * var(--k))}
+.site .s-hero.scaled{min-height:calc(clamp(460px,72vh,760px) * var(--k))}
 .site .s-hero{min-height:clamp(460px,72vh,760px);display:flex;align-items:flex-end;padding:0;color:#fff;overflow:hidden}
 .site .hero-bg{position:absolute;inset:0;background-size:cover;background-position:center;transform:scale(1.03);transition:background-image .6s}
 .site .hero-overlay{position:absolute;inset:0;background:var(--overlay)}
