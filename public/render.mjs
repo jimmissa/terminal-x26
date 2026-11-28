@@ -58,7 +58,7 @@ function section(s, site) {
         ${s.subheading ? `<p class="lead">${esc(s.subheading)}</p>` : ""}
         ${s.button ? `<a class="btn" href="#contact">${esc(s.button)}</a>` : ""}
       </div></section>`;
-    case "announcement": return `<section ${attrs}><div class="wrap"><p>✦&nbsp; ${esc(s.text)} &nbsp;✦</p></div></section>`;
+    case "announcement": return `<section ${attrs}><div class="wrap"><p><span class="spark" aria-hidden="true">✦</span>${esc(s.text)}<span class="spark" aria-hidden="true">✦</span></p></div></section>`;
     case "about": return `<section ${attrs}><div class="wrap about-grid">
       <div class="about-text"><p class="eyebrow">About</p><h2>${esc(s.heading)}</h2><div class="body">${paras(s.body)}</div></div>
       ${s.image ? `<div class="about-img"><img src="${photo(s.image, 1000)}" alt=""></div>` : ""}
@@ -69,7 +69,7 @@ function section(s, site) {
       </div></section>`;
     case "gallery": return `<section ${attrs}><div class="wrap">
       <div class="head"><h2>${esc(s.heading)}</h2></div>
-      <div class="gal">${(s.images || []).slice(0, 6).map((id, k) => `<div class="g g${k}" style="--i:${k}"><img src="${photo(id, 900)}" alt="" loading="lazy"></div>`).join("")}</div>
+      <div class="gal n${Math.min((s.images || []).length, 6)}">${(s.images || []).slice(0, 6).map((id, k) => `<div class="g g${k}" style="--i:${k}"><img src="${photo(id, 900)}" alt="" loading="lazy"></div>`).join("")}</div>
       </div></section>`;
     case "testimonials": return `<section ${attrs}><div class="wrap">
       <div class="head"><h2>${esc(s.heading)}</h2></div>
@@ -166,7 +166,8 @@ export const SITE_CSS = `
 .site .s-hero h1{font-size:clamp(44px,7vw,92px);max-width:900px;color:#fff}
 .site .s-hero .lead{font-size:clamp(18px,2vw,22px);max-width:620px;opacity:.92;margin:20px 0 32px}
 .site .s-announcement{background:var(--accent);color:var(--on-accent);padding:14px 0;text-align:center;font-weight:600;letter-spacing:.02em}
-.site .s-announcement p{margin:0}
+.site .s-announcement p{margin:0;text-wrap:balance}
+.site .s-announcement .spark{margin:0 .6em}
 .site .about-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:64px;align-items:center}
 .site .about-text .body{font-size:18px;color:var(--muted)}
 .site .about-img{aspect-ratio:4/5;border-radius:var(--radius);overflow:hidden;box-shadow:24px 24px 0 var(--soft)}
@@ -180,6 +181,12 @@ export const SITE_CSS = `
 .site .gal{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:220px;gap:14px}
 .site .g{border-radius:var(--radius);overflow:hidden}
 .site .g0{grid-row:span 2}
+/* Fill the grid whatever the photo count: 1 big, 2 side by side, 3-5 with a tall first photo, 6 as two rows of three */
+.site .gal.n1{grid-template-columns:1fr;grid-auto-rows:440px}.site .gal.n1 .g0{grid-row:auto}
+.site .gal.n2{grid-template-columns:1fr 1fr;grid-auto-rows:340px}.site .gal.n2 .g0{grid-row:auto}
+.site .gal.n3{grid-template-columns:2fr 1fr}
+.site .gal.n4 .g3{grid-column:span 2}
+.site .gal.n6 .g0{grid-row:auto}
 .site .g img{transition:transform .6s}
 .site .g:hover img{transform:scale(1.05)}
 .site .s-testimonials{background:var(--soft)}
@@ -246,7 +253,12 @@ ${SHOP_CSS}
  .site .site-form{grid-template-columns:1fr}
  .site .nav nav{display:none}
  .site .gal{grid-template-columns:1fr 1fr;grid-auto-rows:160px}
+ .site .gal.n1{grid-template-columns:1fr;grid-auto-rows:260px}
+ .site .gal.n2 .g0,.site .gal.n4 .g0,.site .gal.n6 .g0{grid-row:auto}
+ .site .gal.n4 .g3{grid-column:auto}
  .site .s{padding:64px 0}
+ .site .s-announcement{padding:10px 0;font-size:14px}
+ .site .s-announcement .spark{display:none}
 }
 .site.narrow .map-grid,.site.narrow .form-wrap,.site.narrow .site-form{grid-template-columns:1fr}
 /* ---- Site effects, chosen by voice: none / subtle / lively ---- */
@@ -265,13 +277,19 @@ ${SHOP_CSS}
 @keyframes heroUp{from{opacity:0;transform:translateY(30px)}}
 .site.anim-lively .s-announcement{overflow:hidden;white-space:nowrap}
 .site.anim-lively .s-announcement .wrap{max-width:none;padding:0}
-.site.anim-lively .s-announcement p{display:inline-block;padding-left:100%;animation:ticker 14s linear infinite}
+.site.anim-lively .s-announcement p{display:inline-block;padding-left:100%;animation:ticker 14s linear infinite;text-wrap:nowrap}
+.site.anim-lively .s-announcement .spark{display:inline}
 @keyframes ticker{to{transform:translateX(-100%)}}
 .site.anim-lively .g img{transition:transform .8s}.site.anim-lively .g:hover img{transform:scale(1.1) rotate(.5deg)}
 .site.narrow .about-grid,.site.narrow .hours-grid,.site.narrow .items{grid-template-columns:1fr;gap:32px}
 .site.narrow .nav nav{display:none}
 .site.narrow .gal{grid-template-columns:1fr 1fr;grid-auto-rows:160px}
+.site.narrow .gal.n1{grid-template-columns:1fr;grid-auto-rows:260px}
+.site.narrow .gal.n2 .g0,.site.narrow .gal.n4 .g0,.site.narrow .gal.n6 .g0{grid-row:auto}
+.site.narrow .gal.n4 .g3{grid-column:auto}
 .site.narrow .s{padding:56px 0}
+.site.narrow .s-announcement{padding:10px 0;font-size:14px}
+.site.narrow .s-announcement .spark{display:none}
 .site.narrow .s-hero h1{font-size:44px}
 `;
 
