@@ -21,30 +21,33 @@ type Result = { ok: boolean; message: string; site?: unknown; change?: unknown }
 
 // Photos live on the owner's Mac, where this tool server runs. It finds the file and uploads it to the
 // Spoken web app, which may be on another machine. The web app itself never reads the owner's disk.
-const IMG = /\.(jpe?g|png|webp|gif|avif|heic|heif)$/i;
-const FOLDERS: Record<string, string> = { downloads: "Downloads", desktop: "Desktop", pictures: "Pictures" };
-function findPhotoFile(args: Record<string, unknown>): string {
+const PHOTO = /\.(jpe?g|png|webp|gif|avif|heic|heif)$/i;
+const VID = /\.(mp4|mov|m4v|webm)$/i;
+const FOLDERS: Record<string, string> = { downloads: "Downloads", desktop: "Desktop", pictures: "Pictures", movies: "Movies" };
+function findPhotoFile(args: Record<string, unknown>, kind: "photo" | "video" = "photo"): string {
+  const IMG = kind === "video" ? VID : PHOTO;
   const home = homedir();
   if (args.path) {
     const p = String(args.path).replace(/^~(?=\/)/, home);
     if (!existsSync(p)) throw new Error(`I couldn't find ${p}.`);
-    if (!IMG.test(p)) throw new Error("That file isn't a photo. Use a JPG, PNG, WebP or iPhone HEIC.");
+    if (!IMG.test(p)) throw new Error(kind === "video" ? "That file isn't a video. Use an MP4 or MOV." : "That file isn't a photo. Use a JPG, PNG, WebP or iPhone HEIC.");
     return p;
   }
   const dir = join(home, FOLDERS[String(args.folder || "downloads").toLowerCase()] || "Downloads");
   const want = String(args.name || "").toLowerCase();
   const files = readdirSync(dir).filter((f) => IMG.test(f) && (!want || f.toLowerCase().includes(want)))
     .map((f) => ({ f: join(dir, f), t: statSync(join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t);
-  if (!files.length) throw new Error(`No ${want ? `photos matching “${want}”` : "photos"} in your ${basename(dir)} folder.`);
+  const noun = kind === "video" ? "videos" : "photos";
+  if (!files.length) throw new Error(`No ${want ? `${noun} matching “${want}”` : noun} in your ${basename(dir)} folder.`);
   return files[0].f;
 }
-async function uploadPhotoFile(args: Record<string, unknown>): Promise<Result> {
+async function uploadPhotoFile(args: Record<string, unknown>, kind: "photo" | "video" = "photo"): Promise<Result> {
   let file: string;
-  try { file = findPhotoFile(args); } catch (e) { return { ok: false, message: (e as Error).message }; }
-  const section = String(args.section || "header");
+  try { file = findPhotoFile(args, kind); } catch (e) { return { ok: false, message: (e as Error).message }; }
+  const section = kind === "video" ? (String(args.placement || "header") === "section" ? "video" : "hero") : String(args.section || "header");
   try {
     const r = await fetch(`${APP_URL}/api/upload?section=${encodeURIComponent(section)}`, {
-      method: "POST", headers: { "x-filename": encodeURIComponent(basename(file)) }, body: readFileSync(file), signal: AbortSignal.timeout(30000),
+      method: "POST", headers: { "x-filename": encodeURIComponent(basename(file)) }, body: readFileSync(file), signal: AbortSignal.timeout(kind === "video" ? 240000 : 30000),
     }).then((r) => r.json());
     return r.ok ? { ok: true, message: `${r.message} (${basename(file)})` } : { ok: false, message: r.message };
   } catch {
@@ -54,6 +57,14 @@ async function uploadPhotoFile(args: Record<string, unknown>): Promise<Result> {
 
 async function callApp(op: string, args: Record<string, unknown>): Promise<Result> {
   if (op === "photo_file") return uploadPhotoFile(args);
+  if (op === "video_file") return uploadPhotoFile(args, "video");
+  if (op === "messages") {
+    try {
+      const r = await fetch(`${APP_URL}/api/messages`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+      const list = (r.messages || []).slice(0, Number(args.limit) || 5);
+      return { ok: true, message: list.length ? `${r.messages.length} message${r.messages.length === 1 ? "" : "s"}; newest from ${list[0].name}.` : "No messages yet.", site: { messages: list } };
+    } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
+  }
   try {
     if (op === "show") {
       const r = await fetch(`${APP_URL}/api/site`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());

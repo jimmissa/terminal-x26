@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads } from "./lib/store.mjs";
+import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage } from "./lib/store.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
 import { renderDocument } from "./public/render.mjs";
 
@@ -12,7 +12,7 @@ const PORT = Number(process.env.PORT || 4426);
 const lanIp = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === "IPv4" && !i.internal)?.address || "localhost";
 const baseUrl = () => process.env.PUBLIC_URL || `http://${lanIp}:${PORT}`;
 const PUBLIC = path.join(ROOT, "public");
-const TYPES = { ".jpg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".avif": "image/avif", ".html": "text/html; charset=utf-8", ".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
+const TYPES = { ".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".avif": "image/avif", ".html": "text/html; charset=utf-8", ".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
 
 // Live updates: every open editor holds a Server-Sent Events stream. Any change to data/site.json
 // (from this server or from the VoiceOS integration writing the file directly) is pushed to all of them.
@@ -61,19 +61,44 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/uploads") return send(res, 200, { uploads: listUploads() });
     if (p === "/api/upload" && req.method === "POST") {
       const chunks = []; let size = 0;
-      for await (const c of req) { size += c.length; if (size > 30e6) return send(res, 413, { ok: false, message: "That photo is over 30 MB." }); chunks.push(c); }
+      for await (const c of req) { size += c.length; if (size > 400e6) return send(res, 413, { ok: false, message: "That file is over 400 MB." }); chunks.push(c); }
       try {
         const up = saveUpload(Buffer.concat(chunks), decodeURIComponent(req.headers["x-filename"] || "photo.jpg"), req.headers["content-type"] || "");
         for (const r of clients) r.write(`event: uploads\ndata: ${JSON.stringify({ uploads: listUploads() })}\n\n`);
         // Optionally place it straight away: ?section=hero|about|gallery
         const section = url.searchParams.get("section");
-        if (section) { const { change } = commit("set_image", { section, photo: up.url }); broadcast(); return send(res, 200, { ok: true, upload: up, message: change.summary }); }
-        return send(res, 200, { ok: true, upload: up, message: `Saved “${up.name}” to your photos` });
+        if (section) {
+          const { change } = up.kind === "video"
+            ? commit("set_video", { placement: /^(hero|header)/.test(section) ? "header" : "section", video: up.url, poster: up.poster })
+            : commit("set_image", { section, photo: up.url });
+          broadcast();
+          return send(res, 200, { ok: true, upload: up, message: change.summary });
+        }
+        return send(res, 200, { ok: true, upload: up, message: `Saved “${up.name}” to your ${up.kind === "video" ? "videos" : "photos"}` });
       } catch (e) { if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message }); throw e; }
     }
     if (p.startsWith("/uploads/")) {
       const full = path.join(UPLOADS, path.basename(p));
-      return fs.existsSync(full) ? send(res, 200, fs.readFileSync(full), TYPES[path.extname(full)] || "application/octet-stream") : send(res, 404, "Not found", "text/plain");
+      if (!fs.existsSync(full)) return send(res, 404, "Not found", "text/plain");
+      const type = TYPES[path.extname(full)] || "application/octet-stream";
+      const total = fs.statSync(full).size;
+      const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range || "");
+      if (range) { // stream a byte range (video seeking/streaming)
+        const start = range[1] ? Number(range[1]) : total - Number(range[2]);
+        const end = range[1] && range[2] ? Math.min(Number(range[2]), total - 1) : total - 1;
+        res.writeHead(206, { "content-type": type, "content-range": `bytes ${start}-${end}/${total}`, "accept-ranges": "bytes", "content-length": end - start + 1 });
+        return fs.createReadStream(full, { start, end }).pipe(res);
+      }
+      res.writeHead(200, { "content-type": type, "content-length": total, "accept-ranges": "bytes", "cache-control": "public, max-age=3600" });
+      return fs.createReadStream(full).pipe(res);
+    }
+    if (p === "/api/messages" && req.method === "GET") return send(res, 200, { messages: listMessages().slice().reverse() });
+    if (p === "/api/messages" && req.method === "POST") {
+      try {
+        const m = addMessage(await readBody(req));
+        for (const c of clients) c.write(`event: inbox\ndata: ${JSON.stringify(m)}\n\n`);
+        return send(res, 200, { ok: true, message: "Thanks! Your message was sent." });
+      } catch (e) { if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message }); throw e; }
     }
     if (p === "/api/site") return send(res, 200, { site: loadSite(), summary: describeSite(loadSite()), baseUrl: baseUrl() });
     if (p === "/api/op" && req.method === "POST") {

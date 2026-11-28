@@ -41,6 +41,10 @@
   </main>
 
   <aside class="panel">
+    <section id="inboxCard" class="hidden">
+      <h3>Inbox <span id="inboxCount" class="badge"></span></h3>
+      <ol id="inbox" class="inbox"></ol>
+    </section>
     <section>
       <h3>Voice activity</h3>
       <ol id="feed" class="feed"><li class="muted">Changes you make by voice appear here.</li></ol>
@@ -48,11 +52,12 @@
     <section>
       <h3>Try saying</h3>
       <div id="tips" class="tips"></div>
+      <details class="more"><summary>More ideas</summary><div id="moreTips" class="tips"></div></details>
     </section>
     <section>
-      <h3>Your photos</h3>
-      <label class="drop" id="drop"><input type="file" id="fileIn" accept="image/*" multiple hidden>
-        <strong>Drop photos here</strong><span>or click to upload · or drag straight onto the site</span></label>
+      <h3>Your photos &amp; videos</h3>
+      <label class="drop" id="drop"><input type="file" id="fileIn" accept="image/*,video/mp4,video/quicktime,video/webm,.mov,.mp4" multiple hidden>
+        <strong>Drop photos or videos here</strong><span>or click to upload · or drag straight onto the site</span></label>
       <div id="photos" class="photos"></div>
     </section>
     <section>

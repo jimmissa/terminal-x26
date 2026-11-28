@@ -1,5 +1,5 @@
 // Live editor: listens for site changes from the server and redraws the preview instantly.
-import { renderBody, SITE_CSS, FONTS_URL, THEMES, activateAnimations } from "/render.mjs";
+import { renderBody, SITE_CSS, FONTS_URL, THEMES, activateAnimations, wireForms } from "/render.mjs";
 
 const $ = (id) => document.getElementById(id);
 const LIVE_ONLY = location.pathname === "/live";
@@ -15,7 +15,6 @@ let seenChange = null;
 const feed = [];
 
 const TIPS_EMPTY = ["I run a bakery in Mississauga called Rise & Crumb. Make me a website.", "Make me a website for my barbershop, Fade Street, in Toronto."];
-const TIPS = ["Put cars driving across the header", "Make the site feel more alive", "Add Google Maps — we're at 100 City Centre Drive", "Add a button so people can call us", "Add our menu", "Add our opening hours", "Add a photo gallery", "Make it navy with gold buttons", "Add a banner saying we're closed Monday", "Undo that", "Publish it"];
 
 async function op(name, args = {}) {
   const r = await fetch("/api/op", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: name, args }) }).then((r) => r.json());
@@ -32,7 +31,10 @@ function draw() {
   if (root) root.classList.toggle("narrow", device === "phone");
   stopEffects = activateAnimations(root, $("viewport"), revealed);
   $("url").textContent = site ? `spoken.site/${(site.published?.slug) || slug(site.business.name)}` : "spoken.site/your-business";
-  $("tips").innerHTML = (site ? TIPS : TIPS_EMPTY).map((t) => `<div class="tip">“${t}”</div>`).join("");
+  const { top, more } = suggestions();
+  $("tips").innerHTML = top.map((t) => `<div class="tip">“${t}”</div>`).join("");
+  $("moreTips").innerHTML = more.map((t) => `<div class="tip">“${t}”</div>`).join("");
+  wireForms(root);
   $("themes").innerHTML = Object.entries(THEMES).map(([k, t]) =>
     `<button class="swatch ${site?.theme === k ? "on" : ""}" data-theme="${k}" title="${t.label}" style="--a:${t.accent};--b:${t.bg};--c:${t.text}"><span></span>${t.label}</button>`).join("");
   const pub = site?.published;
@@ -46,6 +48,28 @@ function draw() {
       $("qr").dataset.url = pub.url;
     }
   }
+}
+
+// "Try saying": the next three things this site doesn't have yet; the rest go under "More ideas".
+function suggestions() {
+  if (!site) return { top: TIPS_EMPTY, more: [] };
+  const has = (t) => site.sections.some((x) => x.type === t);
+  const hero = site.sections.find((x) => x.type === "hero");
+  const all = [
+    [!has("menu"), "Add our menu"],
+    [!has("map"), "Add Google Maps — we're at 100 City Centre Drive"],
+    [!has("form"), "Add a contact form"],
+    [!has("call"), "Add a button so people can call us"],
+    [!hero?.scene, "Put cars driving across the header"],
+    [!site.animation || site.animation === "none", "Make the site feel more alive"],
+    [!hero?.video, "Use the newest video in my Downloads as the header"],
+    [!has("gallery"), "Add a photo gallery"],
+    [!has("hours"), "Add our opening hours"],
+    [!has("testimonials"), "Add some customer reviews"],
+    [!site.colors, "Make it navy with gold buttons"],
+    [!site.published, "Publish it"],
+  ].filter(([c]) => c).map(([, t]) => t);
+  return { top: all.slice(0, 3), more: [...all.slice(3), "Do I have any new messages?", "Undo that", "Start over"] };
 }
 
 const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -106,6 +130,9 @@ function animateChange(change, prev) {
     case "set_image":
       if (el) el.classList.add("photo-in");
       break;
+    case "set_video":
+      if (el) el.classList.add(el.id === "hero" ? "photo-in" : "enter");
+      break;
     case "set_scene":
       el?.querySelector(".scene")?.classList.add("scene-in");
       if (el?.dataset.label === "Animated scene") el.classList.add("enter");
@@ -158,22 +185,30 @@ const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "
 const PHOTO_SECTIONS = ["hero", "about", "gallery"];
 async function loadUploads() { drawUploads((await fetch("/api/uploads").then((r) => r.json())).uploads); }
 function drawUploads(list) {
-  $("photos").innerHTML = list.slice().reverse().map((u) => `<img src="${u.url}" title="${escapeHtml(u.name)}" draggable="true" data-url="${u.url}">`).join("");
+  $("photos").innerHTML = list.slice().reverse().map((u) => u.kind === "video"
+    ? `<div class="vthumb" draggable="true" data-video="${u.url}" data-poster="${u.poster || ""}" title="${escapeHtml(u.name)}">${u.poster ? `<img src="${u.poster}" draggable="false">` : ""}<span>▶</span></div>`
+    : `<img src="${u.url}" title="${escapeHtml(u.name)}" draggable="true" data-url="${u.url}">`).join("");
 }
+const isVideo = (f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
 async function upload(file, sectionType) {
-  if (!file.type.startsWith("image/")) return showToast("That isn't an image.", true);
+  if (!file.type.startsWith("image/") && !isVideo(file)) return showToast("Use a photo, or an MP4/MOV video.", true);
+  if (isVideo(file)) showToast(`Uploading ${file.name}…`);
   $("drop").classList.add("uploading");
   const q = sectionType ? `?section=${sectionType}` : "";
   const r = await fetch(`/api/upload${q}`, { method: "POST", headers: { "content-type": file.type, "x-filename": encodeURIComponent(file.name) }, body: file }).then((r) => r.json());
   $("drop").classList.remove("uploading");
   if (!r.ok) return showToast(r.message, true);
-  if (!sectionType) showToast(`${r.message} — say “put my photo in the header”`);
+  if (!sectionType) showToast(r.upload?.kind === "video" ? `${r.message} — say “use my video in the header”` : `${r.message} — say “put my photo in the header”`);
 }
 $("fileIn").onchange = (e) => [...e.target.files].forEach((f) => upload(f));
 $("drop").addEventListener("dragover", (e) => { e.preventDefault(); $("drop").classList.add("over"); });
 $("drop").addEventListener("dragleave", () => $("drop").classList.remove("over"));
 $("drop").addEventListener("drop", (e) => { e.preventDefault(); $("drop").classList.remove("over"); [...e.dataTransfer.files].forEach((f) => upload(f)); });
-$("photos").addEventListener("dragstart", (e) => { if (e.target.dataset.url) e.dataTransfer.setData("text/x-spoken-photo", e.target.dataset.url); });
+$("photos").addEventListener("dragstart", (e) => {
+  const v = e.target.closest?.(".vthumb");
+  if (v) e.dataTransfer.setData("text/x-spoken-video", JSON.stringify({ video: v.dataset.video, poster: v.dataset.poster || null }));
+  else if (e.target.dataset.url) e.dataTransfer.setData("text/x-spoken-photo", e.target.dataset.url);
+});
 
 const targetSection = (e) => {
   if (e.target.closest?.(".site .nav")) return document.querySelector('.site [data-section][id="hero"]');
@@ -194,13 +229,28 @@ $("viewport").addEventListener("drop", (e) => {
   if (!el) return;
   e.preventDefault();
   const url = e.dataTransfer.getData("text/x-spoken-photo");
+  const vid = e.dataTransfer.getData("text/x-spoken-video");
+  const onHeader = el.id === "hero";
+  if (vid) return op("set_video", { ...JSON.parse(vid), placement: onHeader ? "header" : "section" });
+  if (url) return op("set_image", { section: dropSection(el), photo: url });
+  const files = [...e.dataTransfer.files];
+  const videos = files.filter(isVideo), photos = files.filter((f) => !isVideo(f));
+  if (videos[0]) upload(videos[0], onHeader ? "hero" : "video");
   const target = dropSection(el);
-  if (url) op("set_image", { section: target, photo: url });
-  else [...e.dataTransfer.files].slice(0, target === "gallery" ? 6 : 1).reduce((p, f) => p.then(() => upload(f, target)), Promise.resolve());
+  photos.slice(0, target === "gallery" ? 6 : 1).reduce((p, f) => p.then(() => upload(f, target)), Promise.resolve());
 });
 // Keep the browser from opening a photo dropped anywhere else.
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => e.preventDefault());
+
+// ---- Inbox: contact-form messages, live ----
+let messages = [];
+function drawInbox(fresh) {
+  $("inboxCard").classList.toggle("hidden", !messages.length);
+  $("inboxCount").textContent = messages.length;
+  $("inbox").innerHTML = messages.slice(0, 6).map((m, i) => `<li class="${i === 0 && fresh ? "new" : ""}"><div class="m-top"><strong>${escapeHtml(m.name)}</strong><time>${new Date(m.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time></div><a href="mailto:${escapeHtml(m.email)}">${escapeHtml(m.email)}</a><p>${escapeHtml(m.message)}</p></li>`).join("");
+}
+fetch("/api/messages").then((r) => r.json()).then((r) => { messages = r.messages; drawInbox(false); });
 
 function connect() {
   const es = new EventSource("/api/events");
@@ -210,6 +260,12 @@ function connect() {
     const v = JSON.parse(e.data).version;
     if (window.__spokenVersion && window.__spokenVersion !== v) location.reload();
     window.__spokenVersion = v;
+  });
+  es.addEventListener("inbox", (e) => {
+    const m = JSON.parse(e.data);
+    messages.unshift(m);
+    drawInbox(true);
+    showToast(`📨 New message from ${m.name}`);
   });
   es.addEventListener("uploads", (e) => drawUploads(JSON.parse(e.data).uploads));
   es.onmessage = (e) => {

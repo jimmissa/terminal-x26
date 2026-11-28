@@ -28,9 +28,9 @@ export const TOOLS = [
   },
   {
     name: "spoken_add_section", op: "add_section", title: "Add a section",
-    description: "Add a feature or section to the Spoken website: banner (one-line announcement bar like \"Closed Monday\"), about, menu (also services, pricing, classes), gallery, reviews, hours (opening hours table), map (Google Maps with directions), call (click-to-call button that dials the business), or contact (phone and email). Pass phone/email/address if the user says them.",
+    description: "Add a feature or section to the Spoken website: banner (one-line announcement bar like \"Closed Monday\"), about, menu (also services, pricing, classes), gallery, reviews, hours (opening hours table), map (Google Maps with directions), call (click-to-call button that dials the business), contact (phone and email card), form (contact form with name, email and message fields that send messages to the owner's inbox), or video (needs an uploaded video; prefer spoken_add_my_video). Pass phone/email/address if the user says them.",
     inputSchema: { type: "object", properties: {
-      type: { type: "string", description: "announcement (banner), about, menu (services/pricing), gallery, testimonials (reviews), hours, map (Google Maps), call (click-to-call), contact, or hero." },
+      type: { type: "string", description: "announcement (banner), about, menu (services/pricing), gallery, testimonials (reviews), hours, map (Google Maps), call (click-to-call), form (contact form), contact, or hero." },
       phone: { type: "string", description: "Business phone number, if the user said it." },
       email: { type: "string", description: "Business email, if the user said it." },
       address: { type: "string", description: "Street address for the map, if the user said it." },
@@ -130,6 +130,31 @@ export const TOOLS = [
       name: { type: "string", description: "Part of the file name to look for, e.g. patio." },
       section: { type: "string", description: "header (default), about, or gallery." },
     } },
+  },
+  {
+    name: "spoken_add_my_video", op: "video_file", title: "Use my own video",
+    description: "Upload one of the owner's own videos (MP4, or MOV from an iPhone, converted automatically) from this Mac to the Spoken website. placement header: plays silently on loop behind the header, like a trailer. placement section: a video player section (\"see us in action\"). Use for \"use the newest video in my Downloads as the header\", \"add my trailer video\", or a video file dropped into this conversation (pass its full path). Without a path, takes the newest video in the folder, or the newest whose name contains `name`.",
+    inputSchema: { type: "object", properties: {
+      path: { type: "string", description: "Full path to the video, if known." },
+      folder: { type: "string", enum: ["downloads", "desktop", "movies"], description: "Where to look when no path is given. Default downloads." },
+      name: { type: "string", description: "Part of the file name to look for." },
+      placement: { type: "string", enum: ["header", "section"], description: "header (default) or a video player section." },
+    } },
+  },
+  {
+    name: "spoken_use_video", op: "set_video", title: "Place or remove a video",
+    description: "Place a video the owner already uploaded to Spoken (in the header background or a video section), or remove a video. Use query \"my latest video\" or words from its name. For a file on this Mac, use spoken_add_my_video instead.",
+    inputSchema: { type: "object", properties: {
+      query: { type: "string", description: "Which uploaded video: \"my latest video\" or words from its name." },
+      placement: { type: "string", enum: ["header", "section"] },
+      heading: { type: "string", description: "Heading above a video section." },
+      remove: { type: "boolean", description: "true to remove the video from that placement." },
+    } },
+  },
+  {
+    name: "spoken_read_messages", op: "messages", title: "Read messages",
+    description: "Read the messages visitors sent through the website's contact form (name, email, message, time), newest first. Use for \"do I have any new messages?\", \"read my messages\", \"who contacted us?\".",
+    inputSchema: { type: "object", properties: { limit: { type: "number", description: "How many to read, default 5." } } },
   },
   {
     name: "spoken_update_business", op: "update_business", title: "Update business details",

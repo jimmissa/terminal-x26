@@ -19,7 +19,7 @@ const photo = (id, w = 1600) => !id ? "" : /^(https?:|\/)/.test(id) ? id : `http
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const paras = (s) => esc(s).split(/\n{2,}|\n/).map((p) => `<p>${p}</p>`).join("");
 const DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
-const NAV = { about: "About", menu: null, gallery: "Gallery", testimonials: "Reviews", hours: "Hours", map: "Find us", contact: "Contact" };
+const NAV = { form: "Contact", video: "Video", about: "About", menu: null, gallery: "Gallery", testimonials: "Reviews", hours: "Hours", map: "Find us", contact: "Contact" };
 
 const lum = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 
@@ -45,11 +45,11 @@ function themeBase(t) {
 
 function section(s, site) {
   const b = site.business;
-  const LABELS = { scene: "Animated scene", hero: "Header", announcement: "Banner", about: "About", menu: "Menu", gallery: "Gallery", testimonials: "Reviews", hours: "Opening hours", map: "Map", call: "Click-to-call", contact: "Contact" };
+  const LABELS = { video: "Video", form: "Contact form", scene: "Animated scene", hero: "Header", announcement: "Banner", about: "About", menu: "Menu", gallery: "Gallery", testimonials: "Reviews", hours: "Opening hours", map: "Map", call: "Click-to-call", contact: "Contact" };
   const attrs = `class="s s-${s.type}" data-section="${esc(s.id)}" data-label="${LABELS[s.type] || s.type}" id="${esc(s.type)}"`;
   switch (s.type) {
     case "hero": return `<section ${attrs}>
-      <div class="hero-bg" style="background-image:url('${photo(s.image)}')"></div><div class="hero-overlay"></div>${s.scene ? renderScene(s.scene, "header") : ""}
+      ${s.video ? `<video class="hero-bg hero-video" autoplay muted loop playsinline ${s.poster ? `poster="${esc(s.poster)}"` : ""} src="${esc(s.video)}"></video>` : `<div class="hero-bg" style="background-image:url('${photo(s.image)}')"></div>`}<div class="hero-overlay"></div>${s.scene ? renderScene(s.scene, "header") : ""}
       <div class="wrap hero-inner">
         <p class="eyebrow">${esc([b.type, b.city].filter(Boolean).join(" · "))}</p>
         <h1>${esc(s.heading)}</h1>
@@ -88,6 +88,18 @@ function section(s, site) {
       <iframe class="map" src="https://maps.google.com/maps?q=${encodeURIComponent(where)}&z=15&output=embed"></iframe>
       </div></section>`;
     }
+    case "video": return `<section ${attrs}><div class="wrap">
+      ${s.heading ? `<div class="head"><h2>${esc(s.heading)}</h2></div>` : ""}
+      <div class="video-frame">${s.video ? `<video controls playsinline preload="metadata" ${s.poster ? `poster="${esc(s.poster)}"` : ""} src="${esc(s.video)}"></video>` : ""}</div>
+      </div></section>`;
+    case "form": return `<section ${attrs}><div class="wrap form-wrap">
+      <div class="form-intro"><p class="eyebrow">Contact</p><h2>${esc(s.heading)}</h2>${s.body ? `<p class="sub">${esc(s.body)}</p>` : ""}</div>
+      <form class="site-form" data-site="${esc(b.name)}" novalidate>
+        <label><span>Name</span><input name="name" autocomplete="name" required maxlength="80" placeholder="Your name"></label>
+        <label><span>Email</span><input name="email" type="email" autocomplete="email" required maxlength="120" placeholder="you@example.com"></label>
+        <label class="full"><span>Message</span><textarea name="message" rows="5" required maxlength="2000" placeholder="How can we help?"></textarea></label>
+        <button class="btn" type="submit">${esc(s.button || "Send message")}</button><p class="form-status" role="status"></p>
+      </form></div></section>`;
     case "scene": return `<section ${attrs}>${s.heading ? `<p class="scene-caption">${esc(s.heading)}</p>` : ""}${renderScene(s.scene, "strip")}</section>`;
     case "call": return `<section ${attrs}><div class="wrap call-band">
       <div><p class="eyebrow">${esc(s.subheading || "Talk to a real person")}</p><h2>${esc(s.heading)}</h2></div>
@@ -204,13 +216,27 @@ export const SITE_CSS = `
 .site.theme-elegant .s .head h2::after{content:"";display:block;width:56px;height:1px;background:var(--accent);margin:18px auto 0}
 .site.theme-playful .quote{transform:rotate(-1deg)}.site.theme-playful .quote:nth-child(2){transform:rotate(1.2deg)}
 ${SCENE_CSS}
+.site .hero-video{object-fit:cover;width:100%;height:100%}
+.site .video-frame{border-radius:var(--radius);overflow:hidden;background:#000;box-shadow:0 30px 60px -30px rgba(0,0,0,.45);aspect-ratio:16/9}
+.site .video-frame video{width:100%;height:100%;display:block;object-fit:cover}
+.site .s-form{background:var(--surface)}
+.site .form-wrap{display:grid;grid-template-columns:1fr 1.3fr;gap:56px;align-items:start}
+.site .site-form{display:grid;grid-template-columns:1fr 1fr;gap:14px;background:var(--bg);padding:28px;border-radius:var(--radius);border:1px solid var(--line)}
+.site .site-form label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}
+.site .site-form .full{grid-column:1/-1}
+.site .site-form input,.site .site-form textarea{font:inherit;font-size:16px;color:var(--text);background:var(--surface);border:1.5px solid var(--line);border-radius:calc(var(--radius) * .5);padding:12px 14px;outline:none;transition:border-color .2s,box-shadow .2s;width:100%}
+.site .site-form input:focus,.site .site-form textarea:focus{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+.site .site-form .btn{grid-column:1/-1;border:0;cursor:pointer;font:inherit;font-weight:700;font-size:16px}
+.site .form-status{grid-column:1/-1;margin:0;font-size:14px;min-height:1em}
+.site .form-status.ok{color:#15803d}.site .form-status.bad{color:#b91c1c}
 @media (max-width:760px){
- .site .about-grid,.site .hours-grid,.site .items,.site .map-grid{grid-template-columns:1fr;gap:32px}
+ .site .about-grid,.site .hours-grid,.site .items,.site .map-grid,.site .form-wrap{grid-template-columns:1fr;gap:32px}
+ .site .site-form{grid-template-columns:1fr}
  .site .nav nav{display:none}
  .site .gal{grid-template-columns:1fr 1fr;grid-auto-rows:160px}
  .site .s{padding:64px 0}
 }
-.site.narrow .map-grid{grid-template-columns:1fr}
+.site.narrow .map-grid,.site.narrow .form-wrap,.site.narrow .site-form{grid-template-columns:1fr}
 /* ---- Site effects, chosen by voice: none / subtle / lively ---- */
 .site.anim-subtle .item,.site.anim-lively .item,.site.anim-subtle .quote,.site.anim-lively .quote{transition:transform .3s,box-shadow .3s}
 .site.anim-subtle .item:hover,.site.anim-lively .item:hover{transform:translateY(-3px)}
@@ -261,11 +287,27 @@ export function activateAnimations(root, scrollRoot, seen) {
   return () => { io.disconnect(); target.removeEventListener("scroll", onScroll); };
 }
 
+// Contact forms post to the Spoken API; the owner sees messages live in the editor.
+export function wireForms(root, apiBase = "") {
+  root?.querySelectorAll("form.site-form").forEach((f) => f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const status = f.querySelector(".form-status");
+    const data = Object.fromEntries(new FormData(f));
+    data.site = f.dataset.site;
+    status.textContent = "Sending…"; status.className = "form-status";
+    try {
+      const r = await fetch(apiBase + "/api/messages", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) }).then((r) => r.json());
+      status.textContent = r.message; status.className = "form-status " + (r.ok ? "ok" : "bad");
+      if (r.ok) f.reset();
+    } catch { status.textContent = "Couldn't send. Please try again."; status.className = "form-status bad"; }
+  }));
+}
+
 export function renderDocument(site) {
   const b = site.business;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(b.name)}</title><meta name="description" content="${esc(b.tagline || `${b.type} in ${b.city}`)}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${FONTS_URL}">
 <style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site)}
-<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);</script></body></html>`;
+<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");</script></body></html>`;
 }
