@@ -1,5 +1,5 @@
 // Live editor: listens for site changes from the server and redraws the preview instantly.
-import { renderBody, SITE_CSS, FONTS_URL, THEMES, activateAnimations, wireForms } from "/render.mjs";
+import { renderBody, SITE_CSS, FONTS_URL, THEMES, activateAnimations, wireForms, wireShop } from "/render.mjs";
 
 const $ = (id) => document.getElementById(id);
 const LIVE_ONLY = location.pathname === "/live";
@@ -35,6 +35,11 @@ function draw() {
   $("tips").innerHTML = top.map((t) => `<div class="tip">“${t}”</div>`).join("");
   $("moreTips").innerHTML = more.map((t) => `<div class="tip">“${t}”</div>`).join("");
   wireForms(root);
+  if (root) {
+    wireShop(root, site.published?.slug || slug(site.business.name));
+    // In the editor, open checkout in a new tab so the editor stays put.
+    root.querySelector(".cart-bar")?.addEventListener("click", (e) => { const a = e.target.closest(".cart-go"); if (a) { e.preventDefault(); window.open(a.href, "_blank"); } });
+  }
   $("themes").innerHTML = Object.entries(THEMES).map(([k, t]) =>
     `<button class="swatch ${site?.theme === k ? "on" : ""}" data-theme="${k}" title="${t.label}" style="--a:${t.accent};--b:${t.bg};--c:${t.text}"><span></span>${t.label}</button>`).join("");
   const pub = site?.published;
@@ -63,13 +68,14 @@ function suggestions() {
     [!hero?.scene, "Put cars driving across the header"],
     [!site.animation || site.animation === "none", "Make the site feel more alive"],
     [!hero?.video, "Use the newest video in my Downloads as the header"],
+    [!has("shop"), "Add a product: sourdough loaf, $9, baked every morning"],
     [!has("gallery"), "Add a photo gallery"],
     [!has("hours"), "Add our opening hours"],
     [!has("testimonials"), "Add some customer reviews"],
     [!site.colors, "Make it navy with gold buttons"],
     [!site.published, "Publish it"],
   ].filter(([c]) => c).map(([, t]) => t);
-  return { top: all.slice(0, 3), more: [...all.slice(3), "Do I have any new messages?", "Undo that", "Start over"] };
+  return { top: all.slice(0, 3), more: [...all.slice(3), "Any new orders?", "Do I have any new messages?", "Undo that", "Start over"] };
 }
 
 const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -130,6 +136,12 @@ function animateChange(change, prev) {
     case "set_image":
       if (el) el.classList.add("photo-in");
       break;
+    case "add_product": case "edit_product": {
+      const card = change.productId && document.querySelector(`.product[data-product="${CSS.escape(change.productId)}"]`);
+      if (card) { card.scrollIntoView({ behavior: "smooth", block: "center" }); card.classList.add("product-in"); }
+      else if (el) el.classList.add("enter-items");
+      break;
+    }
     case "set_video":
       if (el) el.classList.add(el.id === "hero" ? "photo-in" : "enter");
       break;
@@ -190,15 +202,15 @@ function drawUploads(list) {
     : `<img src="${u.url}" title="${escapeHtml(u.name)}" draggable="true" data-url="${u.url}">`).join("");
 }
 const isVideo = (f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
-async function upload(file, sectionType) {
+async function upload(file, sectionType, productId) {
   if (!file.type.startsWith("image/") && !isVideo(file)) return showToast("Use a photo, or an MP4/MOV video.", true);
   if (isVideo(file)) showToast(`Uploading ${file.name}…`);
   $("drop").classList.add("uploading");
-  const q = sectionType ? `?section=${sectionType}` : "";
+  const q = productId ? `?product=${encodeURIComponent(productId)}` : sectionType ? `?section=${sectionType}` : "";
   const r = await fetch(`/api/upload${q}`, { method: "POST", headers: { "content-type": file.type, "x-filename": encodeURIComponent(file.name) }, body: file }).then((r) => r.json());
   $("drop").classList.remove("uploading");
   if (!r.ok) return showToast(r.message, true);
-  if (!sectionType) showToast(r.upload?.kind === "video" ? `${r.message} — say “use my video in the header”` : `${r.message} — say “put my photo in the header”`);
+  if (!sectionType && !productId) showToast(r.upload?.kind === "video" ? `${r.message} — say “use my video in the header”` : `${r.message} — say “put my photo in the header”`);
 }
 $("fileIn").onchange = (e) => [...e.target.files].forEach((f) => upload(f));
 $("drop").addEventListener("dragover", (e) => { e.preventDefault(); $("drop").classList.add("over"); });
@@ -230,6 +242,12 @@ $("viewport").addEventListener("drop", (e) => {
   e.preventDefault();
   const url = e.dataTransfer.getData("text/x-spoken-photo");
   const vid = e.dataTransfer.getData("text/x-spoken-video");
+  const card = e.target.closest?.(".product");
+  if (card && !vid) {
+    if (url) return op("edit_product", { product: card.dataset.product, photo: url });
+    const f = [...e.dataTransfer.files].find((x) => !isVideo(x));
+    if (f) return upload(f, null, card.dataset.product);
+  }
   const onHeader = el.id === "hero";
   if (vid) return op("set_video", { ...JSON.parse(vid), placement: onHeader ? "header" : "section" });
   if (url) return op("set_image", { section: dropSection(el), photo: url });
@@ -242,6 +260,19 @@ $("viewport").addEventListener("drop", (e) => {
 // Keep the browser from opening a photo dropped anywhere else.
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => e.preventDefault());
+
+// ---- Orders from the shop checkout, live ----
+let orders = [];
+const fmt = (n) => `$${Number(n).toFixed(2)}`;
+function drawOrders(fresh) {
+  $("ordersCard").classList.toggle("hidden", !orders.length);
+  $("ordersCount").textContent = orders.length;
+  $("revenue").textContent = orders.length ? fmt(orders.reduce((a, o) => a + o.total, 0)) : "";
+  $("orders").innerHTML = orders.slice(0, 5).map((o, i) => `<li class="${i === 0 && fresh ? "new" : ""}"><div class="m-top"><strong>${escapeHtml(o.id)} · ${fmt(o.total)}</strong><time>${new Date(o.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time></div>
+    <span class="o-who">${escapeHtml(o.customer.name)} · ${o.lines.map((l) => `${l.qty}× ${escapeHtml(l.name)}`).join(", ")}</span>
+    <a href="/order/${o.id}/email" target="_blank">${o.email.status === "sent" ? "✉️ Email sent" : o.email.status === "failed" ? "⚠️ Email failed — view" : "✉️ View email"}</a></li>`).join("");
+}
+fetch("/api/orders").then((r) => r.json()).then((r) => { orders = r.orders; drawOrders(false); });
 
 // ---- Inbox: contact-form messages, live ----
 let messages = [];
@@ -260,6 +291,12 @@ function connect() {
     const v = JSON.parse(e.data).version;
     if (window.__spokenVersion && window.__spokenVersion !== v) location.reload();
     window.__spokenVersion = v;
+  });
+  es.addEventListener("order", (e) => {
+    const o = JSON.parse(e.data);
+    orders.unshift(o);
+    drawOrders(true);
+    showToast(`🛍️ New order ${o.id} from ${o.customer.name} — ${fmt(o.total)}`);
   });
   es.addEventListener("inbox", (e) => {
     const m = JSON.parse(e.data);

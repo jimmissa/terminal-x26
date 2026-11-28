@@ -6,7 +6,18 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage } from "./lib/store.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
-import { renderDocument } from "./public/render.mjs";
+import { renderDocument, THEMES, themeVars, SITE_CSS, FONTS_URL } from "./public/render.mjs";
+import { renderCheckout, renderOrderPage } from "./public/shop.mjs";
+import { createOrder, listOrders, getOrder, emailHtmlFor } from "./lib/orders.mjs";
+import { slugify } from "./lib/templates.mjs";
+
+// Local secrets (e.g. RESEND_API_KEY) live in .env, which git ignores.
+try {
+  for (const line of fs.readFileSync(new URL("./.env", import.meta.url), "utf8").split("\n")) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
+  }
+} catch { /* no .env */ }
 
 const PORT = Number(process.env.PORT || 4426);
 const lanIp = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === "IPv4" && !i.internal)?.address || "localhost";
@@ -67,6 +78,12 @@ const server = http.createServer(async (req, res) => {
         for (const r of clients) r.write(`event: uploads\ndata: ${JSON.stringify({ uploads: listUploads() })}\n\n`);
         // Optionally place it straight away: ?section=hero|about|gallery
         const section = url.searchParams.get("section");
+        const product = url.searchParams.get("product");
+        if (product && up.kind !== "video") {
+          const { change } = commit("edit_product", { product, photo: up.url });
+          broadcast();
+          return send(res, 200, { ok: true, upload: up, message: change.summary });
+        }
         if (section) {
           const { change } = up.kind === "video"
             ? commit("set_video", { placement: /^(hero|header)/.test(section) ? "header" : "section", video: up.url, poster: up.poster })
@@ -111,6 +128,34 @@ const server = http.createServer(async (req, res) => {
         if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message });
         throw e;
       }
+    }
+    // ---- Shop: checkout page, order confirmation, emailed receipt ----
+    const siteForSlug = (slug) => { const cur = loadSite(); if (cur && slugify(cur.business.name) === slug) return cur; return loadPublished(slug); };
+    const pageOpts = (site, slug) => ({ fonts: FONTS_URL, themeVars: themeVars(site.theme, site.colors), siteCss: SITE_CSS, backUrl: site.published && site.published.slug === slug ? `/s/${slug}` : "/live" });
+    if (p.startsWith("/checkout/")) {
+      const slug = decodeURIComponent(p.slice(10));
+      const site = siteForSlug(slug);
+      return site ? send(res, 200, renderCheckout(site, url.searchParams.get("items"), pageOpts(site, slug)), TYPES[".html"]) : send(res, 404, "Shop not found.", "text/plain");
+    }
+    const om = p.match(/^\/order\/(SP-\d+)(\/email)?$/);
+    if (om) {
+      const order = getOrder(om[1]);
+      if (!order) return send(res, 404, "Order not found.", "text/plain");
+      if (om[2]) return send(res, 200, emailHtmlFor(order.id) || "No email.", TYPES[".html"]);
+      const slug = slugify(order.site);
+      const site = siteForSlug(slug) || loadSite();
+      return send(res, 200, renderOrderPage(site, order, pageOpts(site, slug)), TYPES[".html"]);
+    }
+    if (p === "/api/orders" && req.method === "GET") return send(res, 200, { orders: listOrders().slice().reverse() });
+    if (p === "/api/orders" && req.method === "POST") {
+      const body = await readBody(req);
+      const site = siteForSlug(String(body.slug || "")) || loadSite();
+      try {
+        if (!site) throw new OpError("This shop isn't available.");
+        const order = await createOrder(site, body);
+        for (const c of clients) c.write(`event: order\ndata: ${JSON.stringify(order)}\n\n`);
+        return send(res, 200, { ok: true, order: { id: order.id, total: order.total, email: order.email.status } });
+      } catch (e) { if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message }); throw e; }
     }
     if (p.startsWith("/s/")) {
       const site = loadPublished(p.slice(3));

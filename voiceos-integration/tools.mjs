@@ -129,6 +129,7 @@ export const TOOLS = [
       folder: { type: "string", enum: ["downloads", "desktop", "pictures"], description: "Where to look when no path is given. Default downloads." },
       name: { type: "string", description: "Part of the file name to look for, e.g. patio." },
       section: { type: "string", description: "header (default), about, or gallery." },
+      product: { type: "string", description: "Instead of a section: the shop product this photo is for (its name)." },
     } },
   },
   {
@@ -150,6 +151,30 @@ export const TOOLS = [
       heading: { type: "string", description: "Heading above a video section." },
       remove: { type: "boolean", description: "true to remove the video from that placement." },
     } },
+  },
+  {
+    name: "spoken_add_product", op: "add_product", title: "Add a product",
+    description: "Add a product for sale to the Spoken website's shop (creates the Shop section the first time). Each product has a name, price, short description and photo, and visitors can add it to a cart and check out on a separate checkout page (test-mode payment) with an emailed receipt. Write a short appealing description if the user doesn't give one. For the owner's own photo, pass image_query \"my photo\" or words from the uploaded photo's name, or afterwards use spoken_add_my_photo with product.",
+    inputSchema: { type: "object", properties: {
+      name: { type: "string" }, price: { type: "string", description: "Like \"$9\" or \"12.50\"." },
+      description: { type: "string" },
+      image_query: { type: "string", description: "Photo: \"my photo\" / an uploaded photo's name, or a stock subject like bread, coffee, flowers." },
+    }, required: ["name", "price"] },
+  },
+  {
+    name: "spoken_edit_product", op: "edit_product", title: "Change a product",
+    description: "Change or remove a product in the Spoken shop: its name, price, description or photo (\"the sourdough is $10 now\", \"remove the cookies\").",
+    inputSchema: { type: "object", properties: {
+      product: { type: "string", description: "Which product, as the user said it." },
+      name: { type: "string" }, price: { type: "string" }, description: { type: "string" },
+      image_query: { type: "string", description: "New photo: \"my photo\" or a stock subject." },
+      remove: { type: "boolean" },
+    }, required: ["product"] },
+  },
+  {
+    name: "spoken_read_orders", op: "orders", title: "Read orders",
+    description: "Read the shop's orders (order number, customer, items, total, whether the confirmation email was sent), newest first, plus total sales. Use for \"any new orders?\", \"how much have we sold?\".",
+    inputSchema: { type: "object", properties: { limit: { type: "number" } } },
   },
   {
     name: "spoken_read_messages", op: "messages", title: "Read messages",

@@ -46,7 +46,8 @@ async function uploadPhotoFile(args: Record<string, unknown>, kind: "photo" | "v
   try { file = findPhotoFile(args, kind); } catch (e) { return { ok: false, message: (e as Error).message }; }
   const section = kind === "video" ? (String(args.placement || "header") === "section" ? "video" : "hero") : String(args.section || "header");
   try {
-    const r = await fetch(`${APP_URL}/api/upload?section=${encodeURIComponent(section)}`, {
+    const target = args.product && kind === "photo" ? `product=${encodeURIComponent(String(args.product))}` : `section=${encodeURIComponent(section)}`;
+    const r = await fetch(`${APP_URL}/api/upload?${target}`, {
       method: "POST", headers: { "x-filename": encodeURIComponent(basename(file)) }, body: readFileSync(file), signal: AbortSignal.timeout(kind === "video" ? 240000 : 30000),
     }).then((r) => r.json());
     return r.ok ? { ok: true, message: `${r.message} (${basename(file)})` } : { ok: false, message: r.message };
@@ -58,6 +59,15 @@ async function uploadPhotoFile(args: Record<string, unknown>, kind: "photo" | "v
 async function callApp(op: string, args: Record<string, unknown>): Promise<Result> {
   if (op === "photo_file") return uploadPhotoFile(args);
   if (op === "video_file") return uploadPhotoFile(args, "video");
+  if (op === "orders") {
+    try {
+      const r = await fetch(`${APP_URL}/api/orders`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+      const all = r.orders || [];
+      const sales = all.reduce((a: number, o: { total: number }) => a + o.total, 0);
+      const list = all.slice(0, Number(args.limit) || 5).map((o: any) => ({ id: o.id, customer: o.customer.name, items: o.lines.map((l: any) => `${l.qty}x ${l.name}`).join(", "), total: `$${o.total.toFixed(2)}`, email: o.email.status, at: o.at }));
+      return { ok: true, message: all.length ? `${all.length} order${all.length === 1 ? "" : "s"}, $${sales.toFixed(2)} in sales; newest ${list[0].id} from ${list[0].customer}.` : "No orders yet.", site: { orders: list } };
+    } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
+  }
   if (op === "messages") {
     try {
       const r = await fetch(`${APP_URL}/api/messages`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());

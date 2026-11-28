@@ -1,6 +1,8 @@
 // Turns a site (plain JSON) into HTML. Used by the live editor in the browser and by the server for published pages.
 
 import { renderScene, SCENE_CSS } from "./scenes.mjs";
+import { renderShop, SHOP_CSS, wireShop } from "./shop.mjs";
+export { wireShop } from "./shop.mjs";
 export { SCENES } from "./scenes.mjs";
 
 export const FONTS_URL = "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;800&family=DM+Serif+Display&family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@400;500;700&family=Playfair+Display:wght@400;600;700&family=Lato:wght@400;700&family=Fredoka:wght@400;600;700&family=Nunito:wght@400;600;800&family=Manrope:wght@400;600;800&display=swap";
@@ -19,7 +21,7 @@ const photo = (id, w = 1600) => !id ? "" : /^(https?:|\/)/.test(id) ? id : `http
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const paras = (s) => esc(s).split(/\n{2,}|\n/).map((p) => `<p>${p}</p>`).join("");
 const DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
-const NAV = { form: "Contact", video: "Video", about: "About", menu: null, gallery: "Gallery", testimonials: "Reviews", hours: "Hours", map: "Find us", contact: "Contact" };
+const NAV = { shop: "Shop", form: "Contact", video: "Video", about: "About", menu: null, gallery: "Gallery", testimonials: "Reviews", hours: "Hours", map: "Find us", contact: "Contact" };
 
 const lum = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 
@@ -45,7 +47,7 @@ function themeBase(t) {
 
 function section(s, site) {
   const b = site.business;
-  const LABELS = { video: "Video", form: "Contact form", scene: "Animated scene", hero: "Header", announcement: "Banner", about: "About", menu: "Menu", gallery: "Gallery", testimonials: "Reviews", hours: "Opening hours", map: "Map", call: "Click-to-call", contact: "Contact" };
+  const LABELS = { shop: "Shop", video: "Video", form: "Contact form", scene: "Animated scene", hero: "Header", announcement: "Banner", about: "About", menu: "Menu", gallery: "Gallery", testimonials: "Reviews", hours: "Opening hours", map: "Map", call: "Click-to-call", contact: "Contact" };
   const attrs = `class="s s-${s.type}" data-section="${esc(s.id)}" data-label="${LABELS[s.type] || s.type}" id="${esc(s.type)}"`;
   switch (s.type) {
     case "hero": return `<section ${attrs}>
@@ -88,6 +90,7 @@ function section(s, site) {
       <iframe class="map" src="https://maps.google.com/maps?q=${encodeURIComponent(where)}&z=15&output=embed"></iframe>
       </div></section>`;
     }
+    case "shop": return renderShop(s, attrs);
     case "video": return `<section ${attrs}><div class="wrap">
       ${s.heading ? `<div class="head"><h2>${esc(s.heading)}</h2></div>` : ""}
       <div class="video-frame">${s.video ? `<video controls playsinline preload="metadata" ${s.poster ? `poster="${esc(s.poster)}"` : ""} src="${esc(s.video)}"></video>` : ""}</div>
@@ -216,6 +219,7 @@ export const SITE_CSS = `
 .site.theme-elegant .s .head h2::after{content:"";display:block;width:56px;height:1px;background:var(--accent);margin:18px auto 0}
 .site.theme-playful .quote{transform:rotate(-1deg)}.site.theme-playful .quote:nth-child(2){transform:rotate(1.2deg)}
 ${SCENE_CSS}
+${SHOP_CSS}
 .site .hero-video{object-fit:cover;width:100%;height:100%}
 .site .video-frame{border-radius:var(--radius);overflow:hidden;background:#000;box-shadow:0 30px 60px -30px rgba(0,0,0,.45);aspect-ratio:16/9}
 .site .video-frame video{width:100%;height:100%;display:block;object-fit:cover}
@@ -309,5 +313,5 @@ export function renderDocument(site) {
 <title>${esc(b.name)}</title><meta name="description" content="${esc(b.tagline || `${b.type} in ${b.city}`)}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${FONTS_URL}">
 <style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site)}
-<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");</script></body></html>`;
+<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(site.published?.slug || "")} || location.pathname.split("/").pop(), "");</script></body></html>`;
 }
