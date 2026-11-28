@@ -17,6 +17,8 @@ const TYPES = { ".jpg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif"
 // Live updates: every open editor holds a Server-Sent Events stream. Any change to data/site.json
 // (from this server or from the VoiceOS integration writing the file directly) is pushed to all of them.
 const clients = new Set();
+// Changes whenever the server restarts with updated files, so open editors know to reload.
+const VERSION = String(Math.max(...fs.readdirSync(path.join(ROOT, "public")).map((f) => fs.statSync(path.join(ROOT, "public", f)).mtimeMs)));
 let lastSent = "";
 function broadcast() {
   const site = loadSite();
@@ -50,6 +52,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "OPTIONS") return send(res, 204, "");
     if (p === "/api/events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "access-control-allow-origin": "*" });
+      res.write(`event: version\ndata: ${JSON.stringify({ version: VERSION })}\n\n`);
       res.write(`data: ${JSON.stringify({ site: loadSite() })}\n\n`);
       clients.add(res);
       req.on("close", () => clients.delete(res));

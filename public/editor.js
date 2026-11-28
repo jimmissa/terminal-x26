@@ -93,7 +93,10 @@ $("drop").addEventListener("dragleave", () => $("drop").classList.remove("over")
 $("drop").addEventListener("drop", (e) => { e.preventDefault(); $("drop").classList.remove("over"); [...e.dataTransfer.files].forEach((f) => upload(f)); });
 $("photos").addEventListener("dragstart", (e) => { if (e.target.dataset.url) e.dataTransfer.setData("text/x-spoken-photo", e.target.dataset.url); });
 
-const targetSection = (e) => e.target.closest?.("[data-section]") || null;
+const targetSection = (e) => {
+  if (e.target.closest?.(".site .nav")) return document.querySelector('.site [data-section][id="hero"]');
+  return e.target.closest?.("[data-section]") || null;
+};
 // Header and About take the photo where it's dropped; anywhere else it goes into the gallery (created if needed).
 const dropSection = (el) => (PHOTO_SECTIONS.includes(el.id) ? el.dataset.section : "gallery");
 let lastTarget = null;
@@ -121,6 +124,11 @@ function connect() {
   const es = new EventSource("/api/events");
   es.onopen = () => { $("dot").className = "dot on"; $("statusText").textContent = "Live · listening for VoiceOS"; };
   es.onerror = () => { $("dot").className = "dot off"; $("statusText").textContent = "Reconnecting…"; };
+  es.addEventListener("version", (e) => {
+    const v = JSON.parse(e.data).version;
+    if (window.__spokenVersion && window.__spokenVersion !== v) location.reload();
+    window.__spokenVersion = v;
+  });
   es.addEventListener("uploads", (e) => drawUploads(JSON.parse(e.data).uploads));
   es.onmessage = (e) => {
     const { site: next } = JSON.parse(e.data);

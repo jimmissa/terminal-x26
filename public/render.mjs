@@ -42,7 +42,8 @@ function themeBase(t) {
 
 function section(s, site) {
   const b = site.business;
-  const attrs = `class="s s-${s.type}" data-section="${esc(s.id)}" id="${esc(s.type)}"`;
+  const LABELS = { hero: "Header", announcement: "Banner", about: "About", menu: "Menu", gallery: "Gallery", testimonials: "Reviews", hours: "Opening hours", map: "Map", call: "Click-to-call", contact: "Contact" };
+  const attrs = `class="s s-${s.type}" data-section="${esc(s.id)}" data-label="${LABELS[s.type] || s.type}" id="${esc(s.type)}"`;
   switch (s.type) {
     case "hero": return `<section ${attrs}>
       <div class="hero-bg" style="background-image:url('${photo(s.image)}')"></div><div class="hero-overlay"></div>
