@@ -409,6 +409,81 @@
       }
     },
     {
+      "name": "spoken_style_text",
+      "title": "Text colour and font",
+      "description": "Change the colour and/or font of text in one section of the Spoken website, or the whole site: e.g. \"make the Ember & Bean title green\", \"change the font to Times New Roman\", \"make the menu descriptions grey\", \"use Playfair Display for all headings\". The main title on the landing page is the header's heading. Colours: give a hex code (convert names yourself). Fonts: any Google Font name or a standard font (Times New Roman, Georgia, Arial, Helvetica, Courier New, Verdana, Garamond, Palatino). For site-wide accent/background colours use spoken_set_colors instead.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "description": "Which section (header = the landing page title), or \"site\" for all text. Default header."
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "heading",
+              "body",
+              "all"
+            ],
+            "description": "heading (titles, default), body (paragraphs), or all."
+          },
+          "color": {
+            "type": "string",
+            "description": "Hex code like #2E7D32."
+          },
+          "font": {
+            "type": "string",
+            "description": "Font name, e.g. Times New Roman."
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "true to go back to the theme's text style."
+          }
+        }
+      }
+    },
+    {
+      "name": "spoken_align",
+      "title": "Align and position",
+      "description": "Change the alignment or placement of a section's text on the Spoken website: align left, centre or right (\"right-align the Ember & Bean title\", \"centre the menu\"); move the header text to the top, middle or bottom of the photo; or put the photo/map/form on the left or right side in the About, Map and Contact form sections. The landing page title is the header.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "description": "Which section (header, about, menu, reviews…). Default header."
+          },
+          "align": {
+            "type": "string",
+            "enum": [
+              "left",
+              "center",
+              "right",
+              "reset"
+            ]
+          },
+          "vertical": {
+            "type": "string",
+            "enum": [
+              "top",
+              "middle",
+              "bottom"
+            ],
+            "description": "Header only: where the text sits on the photo."
+          },
+          "media_side": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ],
+            "description": "About/Map/Form: which side the photo, map or form goes."
+          }
+        }
+      }
+    },
+    {
       "name": "spoken_resize",
       "title": "Resize",
       "description": "Make one section of the Spoken website, or the whole site, bigger or smaller: its text, spacing and (for the header) height. Use for \"make the reviews a little smaller\", \"zoom in on the header\", \"make the landing page bigger\" (the landing page = the header), \"make everything a bit smaller\", \"reset the size\". Call once per section.",

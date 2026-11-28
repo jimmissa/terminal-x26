@@ -49,7 +49,8 @@ function section(s, site) {
   const b = site.business;
   const LABELS = { shop: "Shop", video: "Video", form: "Contact form", scene: "Animated scene", hero: "Header", announcement: "Banner", about: "About", menu: "Menu", gallery: "Gallery", testimonials: "Reviews", hours: "Opening hours", map: "Map", call: "Click-to-call", contact: "Contact" };
   const k = Number(s.scale) && Number(s.scale) !== 1 ? Number(s.scale) : 0;
-  const attrs = `class="s s-${s.type}${k ? " scaled" : ""}" data-section="${esc(s.id)}" data-label="${LABELS[s.type] || s.type}" id="${esc(s.type)}"${k ? ` style="--k:${k}"` : ""}`;
+  const lay = `${s.align ? ` align-${s.align}` : ""}${s.valign ? ` valign-${s.valign}` : ""}${s.flip ? " flip" : ""}`;
+  const attrs = `class="s s-${s.type}${k ? " scaled" : ""}${lay}" data-section="${esc(s.id)}" data-label="${LABELS[s.type] || s.type}" id="${esc(s.type)}"${k ? ` style="--k:${k}"` : ""}`;
   switch (s.type) {
     case "hero": return `<section ${attrs}>
       ${s.video ? `<video class="hero-bg hero-video" autoplay muted loop playsinline ${s.poster ? `poster="${esc(s.poster)}"` : ""} src="${esc(s.video)}"></video>` : `<div class="hero-bg" style="background-image:url('${photo(s.image)}')"></div>`}<div class="hero-overlay"></div>${s.scene ? renderScene(s.scene, "header") : ""}
@@ -124,6 +125,25 @@ function ctaHref(site) {
   return t ? `#${t}` : "";
 }
 
+// Text styles set by voice: { heading: {color, font}, body: {color, font} } on a section or the whole site.
+const SYSTEM_FONTS = { "times new roman": "'Times New Roman', Times, serif", times: "'Times New Roman', Times, serif", georgia: "Georgia, serif", arial: "Arial, Helvetica, sans-serif", helvetica: "Helvetica, Arial, sans-serif", "courier new": "'Courier New', Courier, monospace", courier: "'Courier New', Courier, monospace", verdana: "Verdana, sans-serif", "trebuchet ms": "'Trebuchet MS', sans-serif", palatino: "Palatino, 'Palatino Linotype', serif", garamond: "Garamond, 'EB Garamond', serif", "comic sans": "'Comic Sans MS', 'Comic Sans', cursive", "comic sans ms": "'Comic Sans MS', 'Comic Sans', cursive" };
+const cleanFont = (f) => String(f || "").replace(/[^A-Za-z0-9 ]/g, "").trim().slice(0, 40);
+const fontStack = (f) => { const n = cleanFont(f); return SYSTEM_FONTS[n.toLowerCase()] || `'${n}', ${/mono|code|courier/i.test(n) ? "monospace" : /sans|grotesk|inter|roboto|lato|nunito|poppins|montserrat|open/i.test(n) ? "sans-serif" : "serif"}`; };
+const googleFont = (f) => { const n = cleanFont(f); return n && !SYSTEM_FONTS[n.toLowerCase()] ? `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${encodeURIComponent(n).replace(/%20/g, "+")}:wght@400;600;700&display=swap">` : ""; };
+function textStyleCss(scope, ts) {
+  if (!ts) return "";
+  let css = "", links = "";
+  const H = `${scope} h1,${scope} h2,${scope} h3,${scope} .logo,${scope} .p-top h3`;
+  const B = `${scope} p,${scope} li,${scope} td,${scope} blockquote,${scope} figcaption,${scope} .desc,${scope} .p-desc,${scope} label`;
+  for (const [sel, st] of [[H, ts.heading], [B, ts.body]]) {
+    if (!st) continue;
+    const rules = `${st.color ? `color:${st.color} !important;` : ""}${st.font ? `font-family:${fontStack(st.font)} !important;` : ""}`;
+    if (rules) css += `${sel}{${rules}}`;
+    if (st.font) links += googleFont(st.font);
+  }
+  return css ? `${links}<style>${css}</style>` : "";
+}
+
 export function renderBody(site) {
   const b = site.business;
   const seenNav = new Set();
@@ -134,7 +154,8 @@ export function renderBody(site) {
   const cta = site.sections.find((s) => s.type === "hero")?.button;
   return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}" style="${themeVars(site.theme, site.colors)}${Number(site.scale) && site.scale !== 1 ? `zoom:${Number(site.scale)};` : ""}">
   <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${cta && ctaHref(site) ? `<a class="btn small" href="${ctaHref(site)}">${esc(cta)}</a>` : ""}</div></header>
-  ${site.sections.map((s) => section(s, site)).join("\n")}
+  ${textStyleCss(".site", site.textStyle)}
+  ${site.sections.map((s) => textStyleCss(`.site [data-section="${esc(s.id)}"]`, s.textStyle) + section(s, site)).join("\n")}
   ${site.sections.some((s) => s.type === "call") && b.phone ? `<a class="float-call" href="tel:${esc(b.phone.replace(/[^+\d]/g, ""))}">📞 Call now</a>` : ""}
   <footer class="foot"><div class="wrap foot-inner"><span class="logo">${esc(b.name)}</span>${b.address ? `<span>${esc(b.address)}</span>` : ""}<span>© ${new Date().getFullYear()} · Built by voice</span></div></footer>
 </div>`;
@@ -162,6 +183,16 @@ export const SITE_CSS = `
 .site .nav .logo{font-size:22px;margin-right:auto}
 .site .nav nav{display:flex;gap:22px;font-size:15px;color:var(--muted)}
 .site .nav nav a:hover{color:var(--text)}
+/* alignment and placement set by voice ("right-align the title", "photo on the left") */
+.site .s.align-left .head,.site .s.align-left .wrap{text-align:left}.site .s.align-left .head{margin-left:0}
+.site .s.align-center .wrap,.site .s.align-center .head{text-align:center}
+.site .s.align-right .wrap,.site .s.align-right .head{text-align:right}.site .s.align-right .head{margin-right:0}
+.site .s-hero.align-center .hero-inner{display:flex;flex-direction:column;align-items:center;text-align:center}
+.site .s-hero.align-right .hero-inner{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.site .s-hero.align-center .lead,.site .s-hero.align-right .lead{max-width:620px}
+.site .s-hero.valign-top{align-items:flex-start}.site .s-hero.valign-top .hero-inner{padding-top:72px}
+.site .s-hero.valign-middle{align-items:center}.site .s-hero.valign-middle .hero-inner{padding-top:72px;padding-bottom:72px}
+.site .s.flip .about-grid>.about-img,.site .s.flip .map-grid>.map,.site .s.flip .form-wrap>form{order:-1}
 /* sizes set by voice ("make the reviews smaller", "zoom in on the header") */
 .site .s.scaled>.wrap,.site .s-hero.scaled .hero-inner{zoom:var(--k)}
 .site .s.scaled:not(.s-hero):not(.s-announcement){padding-top:calc(88px * var(--k));padding-bottom:calc(88px * var(--k))}
