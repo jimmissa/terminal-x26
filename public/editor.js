@@ -15,7 +15,7 @@ let seenChange = null;
 const feed = [];
 
 const TIPS_EMPTY = ["I run a bakery in Mississauga called Rise & Crumb. Make me a website.", "Make me a website for my barbershop, Fade Street, in Toronto."];
-const TIPS = ["Make the site feel more alive", "Add Google Maps — we're at 100 City Centre Drive", "Add a button so people can call us", "Add our menu", "Add our opening hours", "Add a photo gallery", "Make it navy with gold buttons", "Add a banner saying we're closed Monday", "Undo that", "Publish it"];
+const TIPS = ["Put cars driving across the header", "Make the site feel more alive", "Add Google Maps — we're at 100 City Centre Drive", "Add a button so people can call us", "Add our menu", "Add our opening hours", "Add a photo gallery", "Make it navy with gold buttons", "Add a banner saying we're closed Monday", "Undo that", "Publish it"];
 
 async function op(name, args = {}) {
   const r = await fetch("/api/op", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: name, args }) }).then((r) => r.json());
@@ -105,6 +105,10 @@ function animateChange(change, prev) {
       break;
     case "set_image":
       if (el) el.classList.add("photo-in");
+      break;
+    case "set_scene":
+      el?.querySelector(".scene")?.classList.add("scene-in");
+      if (el?.dataset.label === "Animated scene") el.classList.add("enter");
       break;
     case "set_animation":
       revealed.clear(); stopEffects(); stopEffects = activateAnimations($("siteMount").firstElementChild, $("viewport"), revealed);

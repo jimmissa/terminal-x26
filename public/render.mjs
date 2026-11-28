@@ -1,5 +1,8 @@
 // Turns a site (plain JSON) into HTML. Used by the live editor in the browser and by the server for published pages.
 
+import { renderScene, SCENE_CSS } from "./scenes.mjs";
+export { SCENES } from "./scenes.mjs";
+
 export const FONTS_URL = "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;800&family=DM+Serif+Display&family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@400;500;700&family=Playfair+Display:wght@400;600;700&family=Lato:wght@400;700&family=Fredoka:wght@400;600;700&family=Nunito:wght@400;600;800&family=Manrope:wght@400;600;800&display=swap";
 
 export const THEMES = {
@@ -42,11 +45,11 @@ function themeBase(t) {
 
 function section(s, site) {
   const b = site.business;
-  const LABELS = { hero: "Header", announcement: "Banner", about: "About", menu: "Menu", gallery: "Gallery", testimonials: "Reviews", hours: "Opening hours", map: "Map", call: "Click-to-call", contact: "Contact" };
+  const LABELS = { scene: "Animated scene", hero: "Header", announcement: "Banner", about: "About", menu: "Menu", gallery: "Gallery", testimonials: "Reviews", hours: "Opening hours", map: "Map", call: "Click-to-call", contact: "Contact" };
   const attrs = `class="s s-${s.type}" data-section="${esc(s.id)}" data-label="${LABELS[s.type] || s.type}" id="${esc(s.type)}"`;
   switch (s.type) {
     case "hero": return `<section ${attrs}>
-      <div class="hero-bg" style="background-image:url('${photo(s.image)}')"></div><div class="hero-overlay"></div>
+      <div class="hero-bg" style="background-image:url('${photo(s.image)}')"></div><div class="hero-overlay"></div>${s.scene ? renderScene(s.scene, "header") : ""}
       <div class="wrap hero-inner">
         <p class="eyebrow">${esc([b.type, b.city].filter(Boolean).join(" · "))}</p>
         <h1>${esc(s.heading)}</h1>
@@ -85,6 +88,7 @@ function section(s, site) {
       <iframe class="map" src="https://maps.google.com/maps?q=${encodeURIComponent(where)}&z=15&output=embed"></iframe>
       </div></section>`;
     }
+    case "scene": return `<section ${attrs}>${s.heading ? `<p class="scene-caption">${esc(s.heading)}</p>` : ""}${renderScene(s.scene, "strip")}</section>`;
     case "call": return `<section ${attrs}><div class="wrap call-band">
       <div><p class="eyebrow">${esc(s.subheading || "Talk to a real person")}</p><h2>${esc(s.heading)}</h2></div>
       <a class="call-btn" href="tel:${esc((b.phone || "").replace(/[^+\d]/g, ""))}"><span class="ring">📞</span><span><small>Tap to call</small>${esc(b.phone)}</span></a>
@@ -134,7 +138,7 @@ export const SITE_CSS = `
 .site .s-hero{min-height:clamp(460px,72vh,760px);display:flex;align-items:flex-end;padding:0;color:#fff;overflow:hidden}
 .site .hero-bg{position:absolute;inset:0;background-size:cover;background-position:center;transform:scale(1.03);transition:background-image .6s}
 .site .hero-overlay{position:absolute;inset:0;background:var(--overlay)}
-.site .hero-inner{position:relative;padding-top:120px;padding-bottom:96px;width:100%}
+.site .hero-inner{position:relative;z-index:2;padding-top:120px;padding-bottom:96px;width:100%}
 .site .s-hero .eyebrow{color:#fff;opacity:.85}
 .site .s-hero h1{font-size:clamp(44px,7vw,92px);max-width:900px;color:#fff}
 .site .s-hero .lead{font-size:clamp(18px,2vw,22px);max-width:620px;opacity:.92;margin:20px 0 32px}
@@ -199,6 +203,7 @@ export const SITE_CSS = `
 .site.theme-elegant .eyebrow{letter-spacing:.28em}
 .site.theme-elegant .s .head h2::after{content:"";display:block;width:56px;height:1px;background:var(--accent);margin:18px auto 0}
 .site.theme-playful .quote{transform:rotate(-1deg)}.site.theme-playful .quote:nth-child(2){transform:rotate(1.2deg)}
+${SCENE_CSS}
 @media (max-width:760px){
  .site .about-grid,.site .hours-grid,.site .items,.site .map-grid{grid-template-columns:1fr;gap:32px}
  .site .nav nav{display:none}

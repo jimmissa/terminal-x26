@@ -367,6 +367,48 @@
       }
     },
     {
+      "name": "spoken_add_scene",
+      "title": "Animated scene",
+      "description": "Add, swap or remove an animated illustrated scene on the Spoken website. Scenes: road (cars driving both ways past a city skyline), sky (planes and clouds), coffee (steaming cups), petals (falling petals), bubbles (rising bubbles), waves (rolling waves), sparkles (twinkling stars). Placement header puts it along the bottom of the header photo; placement section adds it as its own strip between sections. Use scene none to remove. Pick the scene that fits the business if the user is vague (\"add something animated\").",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "string",
+            "enum": [
+              "road",
+              "sky",
+              "coffee",
+              "petals",
+              "bubbles",
+              "waves",
+              "sparkles",
+              "none"
+            ]
+          },
+          "placement": {
+            "type": "string",
+            "enum": [
+              "header",
+              "section"
+            ],
+            "description": "header (default) or its own section strip."
+          },
+          "position": {
+            "type": "string",
+            "description": "For a section strip: top, bottom, after <section>, before <section>."
+          },
+          "caption": {
+            "type": "string",
+            "description": "Optional short caption shown above a section strip."
+          }
+        },
+        "required": [
+          "scene"
+        ]
+      }
+    },
+    {
       "name": "spoken_move_section",
       "title": "Move a section",
       "description": "Move a section of the Spoken website up, down, to the top or bottom, or before/after another section.",
