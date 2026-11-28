@@ -778,6 +778,82 @@
       }
     },
     {
+      "name": "spoken_get_texts_to_translate",
+      "title": "Get text to translate",
+      "description": "Step 1 of adding another language to the Spoken website (\"add a Punjabi version\", \"make the site available in French\", \"update the Spanish version\"). Returns every piece of English text on the site as { key, text }: the owner's own text and the page's fixed labels (keys starting ui:). With code, returns only what that language is still missing. Then translate them yourself and call spoken_add_language.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Language code (pa, fr, es, zh, ar, hi, ur, tl…) to get only what's missing for it."
+          }
+        }
+      }
+    },
+    {
+      "name": "spoken_add_language",
+      "title": "Add a language",
+      "description": "Step 2 of adding another language: send the translations of the texts from spoken_get_texts_to_translate. Translate every text naturally for local customers, keep the same key, keep prices, phone numbers, emails and the business name unchanged, and keep arrows/symbols. Visitors then get a language switch at the top of the site; right-to-left languages (Arabic, Urdu, Persian, Hebrew) display right-to-left. Can be called again to fill in or correct texts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "description": "Language name in English, e.g. Punjabi."
+          },
+          "code": {
+            "type": "string",
+            "description": "Language code, e.g. pa, fr, es, zh, ar, hi, ur, tl."
+          },
+          "label": {
+            "type": "string",
+            "description": "The language's own name as shown on the switch, e.g. ਪੰਜਾਬੀ, Français, Español."
+          },
+          "texts": {
+            "type": "array",
+            "description": "Every key from spoken_get_texts_to_translate with its translation.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "text"
+              ]
+            }
+          }
+        },
+        "required": [
+          "language",
+          "code",
+          "texts"
+        ]
+      }
+    },
+    {
+      "name": "spoken_remove_language",
+      "title": "Remove a language",
+      "description": "Remove a translated version of the Spoken website (\"remove the French version\").",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
       "name": "spoken_read_stats",
       "title": "Visitor stats",
       "description": "How the published website is doing: visits, taps on the call button and taps on Get directions, for today, the last 7 days and all time, plus a per-day list. Use for \"how many people visited this week?\", \"did anyone call from the site?\", \"how's my website doing?\". Counts only start once the site is published.",

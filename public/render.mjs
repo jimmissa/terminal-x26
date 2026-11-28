@@ -125,12 +125,98 @@ export function bannerExpired(s, now = new Date()) {
   return now.getTime() > Date.parse(s.until);
 }
 
-export function renderBody(site) {
+// ---- Other languages ("add a Punjabi version") ----
+// The owner's text has keys (sectionId.field, sectionId.items.2.name, product.<id>.name, business.tagline).
+// Fixed labels on the page ("Monday", "Get directions →", form placeholders) use the key "ui:<English text>".
+// VoiceOS's AI writes the translations; they are stored in site.translations[code].texts.
+const RTL = ["ar", "he", "fa", "ur", "ps", "yi", "ckb", "sd", "ug", "dv"];
+export const isRtl = (code) => RTL.includes(String(code || "").toLowerCase().split("-")[0]);
+const TEXT_FIELDS = ["heading", "subheading", "body", "button", "text"];
+
+export function contentTexts(site) {
+  const out = [];
+  const add = (key, v) => { if (typeof v === "string" && /\p{L}/u.test(v) && v.trim() !== site.business.name) out.push({ key, text: v }); };
+  add("business.type", site.business.type);
+  add("business.tagline", site.business.tagline);
+  for (const s of site.sections) {
+    for (const f of TEXT_FIELDS) add(`${s.id}.${f}`, s[f]);
+    (s.items || []).forEach((it, i) => { add(`${s.id}.items.${i}.name`, it.name); add(`${s.id}.items.${i}.description`, it.description); add(`${s.id}.items.${i}.quote`, it.quote); });
+    for (const p of s.products || []) { add(`product.${p.id}.name`, p.name); add(`product.${p.id}.description`, p.description); }
+  }
+  return out;
+}
+
+export function translateSite(site, texts) {
+  const t = structuredClone(site);
+  const get = (key, v) => (texts[key] !== undefined && texts[key] !== "" ? texts[key] : v);
+  t.business.type = get("business.type", t.business.type);
+  t.business.tagline = get("business.tagline", t.business.tagline);
+  for (const s of t.sections) {
+    for (const f of TEXT_FIELDS) if (typeof s[f] === "string") s[f] = get(`${s.id}.${f}`, s[f]);
+    (s.items || []).forEach((it, i) => { for (const f of ["name", "description", "quote"]) if (it[f]) it[f] = get(`${s.id}.items.${i}.${f}`, it[f]); });
+    for (const p of s.products || []) { p.name = get(`product.${p.id}.name`, p.name); p.description = get(`product.${p.id}.description`, p.description); }
+  }
+  return t;
+}
+
+const unesc = (s) => String(s).replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " " }[e]));
+// Fixed labels the page shows in English: every text node and placeholder that isn't the owner's own content.
+export function uiTexts(site) {
+  const plain = { ...site, translations: null };
+  const html = renderBody(plain).replace(/<(style|script|svg)[\s\S]*?<\/\1>/g, "");
+  const b = site.business;
+  const own = new Set(contentTexts(site).map((x) => x.text.trim()));
+  const keep = [b.name, b.city, b.address, b.phone, b.email, ...site.sections.flatMap((s) => (s.items || []).map((i) => i.author))].filter((x) => x && String(x).length > 2);
+  const found = new Set();
+  for (const m of html.matchAll(/>([^<>]+)<|placeholder="([^"]+)"/g)) {
+    const t = unesc(m[1] ?? m[2]).replace(/\s+/g, " ").trim();
+    if (!/\p{L}{2}/u.test(t) || own.has(t) || own.has(t.replace(/^[“"']|[”"']$/g, "")) || /@/.test(t) || keep.some((k) => t.includes(k))) continue;
+    if (/\d/.test(t) && !/\p{L}{3}/u.test(t.replace(/\b(am|pm)\b/gi, ""))) continue; // prices, times, phone numbers
+    found.add(t);
+  }
+  return [...found];
+}
+
+// Everything a language still needs: [{ key, text }] in English. With code, only what isn't translated yet.
+export function textsToTranslate(site, code) {
+  const have = (code && site.translations?.[code]?.texts) || {};
+  return [...contentTexts(site), ...uiTexts(site).map((t) => ({ key: `ui:${t}`, text: t }))].filter((x) => !have[x.key]);
+}
+
+function translateUi(html, texts) {
+  const swap = (t) => { const k = `ui:${unesc(t).replace(/\s+/g, " ").trim()}`; return texts[k] ? esc(texts[k]) : null; };
+  return html
+    .replace(/(<(?:style|script|svg)[\s\S]*?<\/(?:style|script|svg)>)|>([^<>]+)</g, (m, skip, t) => { if (skip) return m; const r = swap(t); return r ? `>${t.match(/^\s*/)[0]}${r}${t.match(/\s*$/)[0]}<` : m; })
+    .replace(/placeholder="([^"]+)"/g, (m, t) => { const r = swap(t); return r ? `placeholder="${r}"` : m; });
+}
+
+function languageSwitch(site, lang) {
+  const tr = site.translations || {};
+  const codes = Object.keys(tr);
+  if (!codes.length) return "";
+  const cur = lang && tr[lang] ? lang : "en";
+  const link = (code, label) => `<a href="?lang=${esc(code)}" lang="${esc(code)}" hreflang="${esc(code)}"${code === cur ? ` aria-current="true"` : ""}>${esc(label)}</a>`;
+  return `<div class="langs" role="navigation" aria-label="Language">${link("en", "English")}${codes.map((c) => link(c, tr[c].label || tr[c].name || c)).join("")}</div>`;
+}
+
+export function renderBody(site, lang) {
+  const tr = lang && lang !== "en" ? site.translations?.[lang] : null;
+  if (tr) {
+    const texts = { ...(tr.texts || {}) };
+    // Labels copied from the owner's text (a heading reused in the menu bar) get the same translation.
+    for (const x of contentTexts(site)) if (texts[x.key] && !texts[`ui:${x.text.trim()}`]) texts[`ui:${x.text.trim()}`] = texts[x.key];
+    const html = renderBodyIn(translateSite(site, texts), lang);
+    return translateUi(html, texts);
+  }
+  return renderBodyIn(site, null);
+}
+
+function renderBodyIn(site, lang) {
   const b = site.business;
   const navLinks = site.sections.filter((s) => s.type in NAV).map((s) => `<a href="#${s.type}">${esc(NAV[s.type] || (s.heading && s.heading.length <= 14 ? s.heading : "Menu"))}</a>`).join("");
   const cta = site.sections.find((s) => s.type === "hero")?.button;
-  return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}" style="${themeVars(site.theme, site.colors)}">
-  <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${cta ? `<a class="btn small" href="#contact">${esc(cta)}</a>` : ""}</div></header>
+  return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}" style="${themeVars(site.theme, site.colors)}"${lang ? ` lang="${esc(lang)}" dir="${isRtl(lang) ? "rtl" : "ltr"}"` : ""}>
+  <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${languageSwitch(site, lang)}${cta ? `<a class="btn small" href="#contact">${esc(cta)}</a>` : ""}</div></header>
   ${site.sections.filter((s) => !bannerExpired(s)).map((s) => section(s, site)).join("\n")}
   ${site.sections.some((s) => s.type === "call") && b.phone ? `<a class="float-call" href="tel:${esc(b.phone.replace(/[^+\d]/g, ""))}">📞 Call now</a>` : ""}
   <footer class="foot"><div class="wrap foot-inner"><span class="logo">${esc(b.name)}</span>${b.address ? `<span>${esc(b.address)}</span>` : ""}<span>© ${new Date().getFullYear()} · Built by voice</span></div></footer>
@@ -158,6 +244,13 @@ export const SITE_CSS = `
 .site .nav .logo{font-size:22px;margin-right:auto}
 .site .nav nav{display:flex;gap:22px;font-size:15px;color:var(--muted)}
 .site .nav nav a:hover{color:var(--text)}
+.site .nav nav a,.site .nav .logo,.site .nav .btn{white-space:nowrap}
+/* With a language switch, the small header button gives way so the bar stays on one line (the header photo has the same button) */
+@media (max-width:1320px){.site .nav-inner:has(.langs) .btn.small{display:none}}
+.site.narrow .nav-inner:has(.langs) .btn.small{display:none}
+.site .langs{flex:none;display:flex;gap:2px;font-size:14px;background:var(--soft);border-radius:999px;padding:3px}
+.site .langs a{padding:6px 11px;border-radius:999px;color:var(--muted);text-decoration:none;white-space:nowrap}
+.site .langs a[aria-current]{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .site .s-hero{min-height:clamp(460px,72vh,760px);display:flex;align-items:flex-end;padding:0;color:#fff;overflow:hidden}
 .site .hero-bg{position:absolute;inset:0;background-size:cover;background-position:center;transform:scale(1.03);transition:background-image .6s}
 .site .hero-overlay{position:absolute;inset:0;background:var(--overlay)}
@@ -384,11 +477,14 @@ function trackTaps(slug) {
   }, true);
 }
 
-export function renderDocument(site) {
+export function renderDocument(site, lang) {
   const slug = site.published?.slug || "";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-${seoHead(site)}
+  const code = lang && site.translations?.[lang] ? lang : "en";
+  const url = site.published?.url;
+  const alts = url && site.translations ? ["en", ...Object.keys(site.translations)].map((c) => `<link rel="alternate" hreflang="${esc(c)}" href="${esc(c === "en" ? url : `${url}?lang=${c}`)}">`).join("") : "";
+  return `<!doctype html><html lang="${esc(code)}" dir="${isRtl(code) ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+${seoHead(code === "en" ? site : translateSite(site, site.translations[code].texts || {}))}${alts}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${FONTS_URL}">
-<style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site)}
+<style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site, code === "en" ? null : code)}
 <script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(slug)} || location.pathname.split("/").pop(), "");(${trackTaps.toString()})(${JSON.stringify(slug)} || location.pathname.split("/").pop());</script></body></html>`;
 }

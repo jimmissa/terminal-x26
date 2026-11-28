@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage, saveVersion, loadVersion, deleteVersion, versionSummaries, deleteUpload, listChanges, goBack, recordStat, readStats } from "./lib/store.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
-import { renderDocument, THEMES, themeVars, SITE_CSS, FONTS_URL } from "./public/render.mjs";
+import { renderDocument, textsToTranslate, THEMES, themeVars, SITE_CSS, FONTS_URL } from "./public/render.mjs";
 import { renderCheckout, renderOrderPage } from "./public/shop.mjs";
 import { createOrder, listOrders, getOrder, emailHtmlFor } from "./lib/orders.mjs";
 import { slugify } from "./lib/templates.mjs";
@@ -133,6 +133,12 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ok: true, message: "Thanks! Your message was sent." });
       } catch (e) { if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message }); throw e; }
     }
+    if (p === "/api/texts" && req.method === "GET") {
+      const cur = loadSite();
+      if (!cur) return send(res, 200, { ok: false, message: "There's no site yet." });
+      const lang = url.searchParams.get("lang");
+      return send(res, 200, { ok: true, texts: textsToTranslate(cur, lang), languages: Object.keys(cur.translations || {}) });
+    }
     if (p === "/api/history" && req.method === "GET") return send(res, 200, { versions: listChanges(url.searchParams.get("limit")) });
     // Visitor stats for the published page. Taps on call/directions buttons arrive as beacons from the page.
     if (p === "/api/track" && req.method === "POST") {
@@ -204,7 +210,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith("/s/")) {
       const site = loadPublished(p.slice(3));
       if (site && !BOT.test(req.headers["user-agent"] || "")) recordStat(site.published?.slug || p.slice(3), "view");
-      return site ? send(res, 200, renderDocument(site), TYPES[".html"]) : send(res, 404, "Not published yet.", "text/plain");
+      return site ? send(res, 200, renderDocument(site, url.searchParams.get("lang")), TYPES[".html"]) : send(res, 404, "Not published yet.", "text/plain");
     }
     // Static files from public/ ("/" is the editor; "/live" is the same app without the editor chrome).
     const file = p === "/" || p === "/live" ? "index.html" : p.slice(1);

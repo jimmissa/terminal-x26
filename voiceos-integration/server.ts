@@ -85,6 +85,13 @@ async function callApp(op: string, args: Record<string, unknown>): Promise<Resul
       return { ok: true, message, site: { today: r.today, last_7_days: r.last_7_days, all_time: r.all_time, by_day: r.by_day } };
     } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
   }
+  if (op === "texts") {
+    try {
+      const r = await fetch(`${APP_URL}/api/texts${args.code ? `?lang=${encodeURIComponent(String(args.code))}` : ""}`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+      if (!r.ok) return { ok: false, message: r.message };
+      return { ok: true, message: r.texts.length ? `${r.texts.length} texts to translate. Translate each one and send them back with spoken_add_language, keeping the keys.` : "Everything is already translated for that language.", site: { texts: r.texts } };
+    } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
+  }
   if (op === "history") {
     try {
       const r = await fetch(`${APP_URL}/api/history?limit=${Number(args.limit) || 10}`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());

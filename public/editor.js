@@ -28,7 +28,7 @@ const revealed = new Set(); // sections already revealed, so redraws don't repla
 function draw() {
   $("empty").style.display = site ? "none" : "";
   stopEffects();
-  $("siteMount").innerHTML = site ? renderBody(site) : "";
+  $("siteMount").innerHTML = site ? renderBody(site, new URLSearchParams(location.search).get("lang")) : "";
   const root = $("siteMount").firstElementChild;
   if (root) root.classList.toggle("narrow", device === "phone");
   stopEffects = activateAnimations(root, $("viewport"), revealed);
