@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link id="fonts" rel="stylesheet">
 <link rel="stylesheet" href="/editor.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="/vendor/qrcode.min.js"></script>
 </head>
 <body>
 <div id="app">
@@ -73,7 +73,7 @@
       <div id="themes" class="themes"></div>
     </section>
     <section id="pubCard" class="pub hidden">
-      <h3>Live on the web</h3>
+      <h3 id="pubState">Live on the web</h3>
       <a id="pubLink" target="_blank" rel="noopener"></a>
       <div id="qr" class="qr"></div>
       <p class="muted small">Scan to open it on your phone.</p>
