@@ -69,8 +69,18 @@ export const TOOLS = [
   },
   {
     name: "spoken_set_theme", op: "set_theme", title: "Change the look",
-    description: "Change the whole look of the Spoken website: colours, fonts and style. Map moods to a theme: warm (cozy, rustic), fresh (green, natural), bold (dark, modern, edgy), elegant (classy, luxury), playful (fun, cute, pink), minimal (clean, simple), ocean (blue, calm, medical).",
+    description: "Change the whole look of the Spoken website: colours, fonts and style. Picking a theme clears custom colours. For a specific colour, use spoken_set_colors instead. Map moods to a theme: warm (cozy, rustic), fresh (green, natural), bold (dark, modern, edgy), elegant (classy, luxury), playful (fun, cute, pink), minimal (clean, simple), ocean (blue, calm, medical).",
     inputSchema: { type: "object", properties: { theme: { type: "string", enum: THEME_ENUM } }, required: ["theme"] },
+  },
+  {
+    name: "spoken_set_colors", op: "set_colors", title: "Change colours",
+    description: "Set any custom colour on the Spoken website: the accent (buttons, prices, banner, highlights), the background, and/or the text. Use for any specific colour request (\"make it navy\", \"sage green buttons\", \"black background\"). Convert colour names to hex codes yourself, choosing a tasteful shade. Changing only the background picks readable text automatically. Use reset to go back to the theme's colours.",
+    inputSchema: { type: "object", properties: {
+      accent: { type: "string", description: "Hex code like #1F2A44." },
+      background: { type: "string", description: "Hex code for the page background." },
+      text: { type: "string", description: "Hex code for body text. Usually omit." },
+      reset: { type: "boolean", description: "true to remove custom colours." },
+    } },
   },
   {
     name: "spoken_move_section", op: "move_section", title: "Move a section",

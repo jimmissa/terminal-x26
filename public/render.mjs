@@ -18,8 +18,25 @@ const paras = (s) => esc(s).split(/\n{2,}|\n/).map((p) => `<p>${p}</p>`).join(""
 const DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
 const NAV = { about: "About", menu: null, gallery: "Gallery", testimonials: "Reviews", hours: "Visit", contact: "Contact" };
 
-export function themeVars(name) {
+const lum = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+
+// Custom colours (from "make it navy") override the theme; supporting tints are mixed from them.
+function colorVars(c) {
+  if (!c) return "";
+  let v = "";
+  if (c.accent) v += `--accent:${c.accent};--on-accent:${lum(c.accent) > 0.45 ? "#111" : "#fff"};`;
+  if (c.background) v += `--bg:${c.background};--surface:color-mix(in srgb,var(--text) 5%,${c.background});`;
+  if (c.text) v += `--text:${c.text};--muted:color-mix(in srgb,${c.text} 62%,var(--bg));`;
+  if (c.accent || c.background) v += `--soft:color-mix(in srgb,var(--accent) 16%,var(--bg));`;
+  if (c.background || c.text) v += `--line:color-mix(in srgb,var(--text) 14%,var(--bg));`;
+  return v;
+}
+
+export function themeVars(name, colors) {
   const t = THEMES[name] || THEMES.minimal;
+  return colorVars(colors) ? themeBase(t) + colorVars(colors) : themeBase(t);
+}
+function themeBase(t) {
   return `--bg:${t.bg};--surface:${t.surface};--text:${t.text};--muted:${t.muted};--accent:${t.accent};--on-accent:${t.onAccent};--soft:${t.soft};--line:${t.line};--hfont:${t.hfont};--bfont:${t.bfont};--hweight:${t.hweight};--radius:${t.radius};--htransform:${t.transform};--hspacing:${t.spacing};--overlay:${t.overlay};`;
 }
 
@@ -74,7 +91,7 @@ export function renderBody(site) {
   const b = site.business;
   const navLinks = site.sections.filter((s) => s.type in NAV).map((s) => `<a href="#${s.type}">${esc(NAV[s.type] || (s.heading && s.heading.length <= 14 ? s.heading : "Menu"))}</a>`).join("");
   const cta = site.sections.find((s) => s.type === "hero")?.button;
-  return `<div class="site theme-${esc(site.theme)}" style="${themeVars(site.theme)}">
+  return `<div class="site theme-${esc(site.theme)}" style="${themeVars(site.theme, site.colors)}">
   <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${cta ? `<a class="btn small" href="#contact">${esc(cta)}</a>` : ""}</div></header>
   ${site.sections.map((s) => section(s, site)).join("\n")}
   <footer class="foot"><div class="wrap foot-inner"><span class="logo">${esc(b.name)}</span><span>${esc(b.address)}</span><span>© ${new Date().getFullYear()} · Built by voice</span></div></footer>
