@@ -376,6 +376,7 @@ function connect() {
     if (window.__spokenVersion && window.__spokenVersion !== v) location.reload();
     window.__spokenVersion = v;
   });
+  es.addEventListener("tool", (e) => lightTool(JSON.parse(e.data).op));
   es.addEventListener("versions", (e) => drawVersions(JSON.parse(e.data).versions));
   es.addEventListener("options", (e) => { options = JSON.parse(e.data).options; drawOptions(); });
   es.addEventListener("order", (e) => {
@@ -488,3 +489,24 @@ $("quietBtn").onclick = async () => {
   drawQuiet(!!r.quiet);
   showToast(r.quiet ? "Quiet replies on: VoiceOS will just say “Done.”" : "Full replies on");
 };
+
+// ---- "What you can say": every VoiceOS tool, grouped; the one VoiceOS just used lights up ----
+let toolNames = {};
+fetch("/api/tools").then((r) => r.json()).then((g) => {
+  $("toolCount").textContent = `${g.count} voice tools`;
+  $("toolList").innerHTML = g.groups.map((grp) => `<div class="tg"><div class="tg-h">${escapeHtml(grp.category)} <span>${grp.tools.length}</span></div>${grp.tools.map((t) => {
+    toolNames[t.op] = t.title;
+    return `<div class="tl" data-op="${escapeHtml(t.op)}" title="${escapeHtml(t.name)}"><span class="tl-t">${escapeHtml(t.title)}</span><span class="tl-e">“${escapeHtml(t.example)}”</span></div>`;
+  }).join("")}</div>`).join("");
+}).catch(() => {});
+let toolTimer;
+function lightTool(op) {
+  const els = document.querySelectorAll(`#toolList .tl[data-op="${CSS.escape(op)}"]`);
+  if (!els.length) return;
+  els.forEach((el) => { el.classList.remove("used"); void el.offsetWidth; el.classList.add("used"); });
+  if ($("toolsPanel").open) els[0].scrollIntoView({ block: "nearest", behavior: "smooth" });
+  $("toolLast").textContent = `● ${toolNames[op] || op}`;
+  $("toolLast").classList.add("on");
+  clearTimeout(toolTimer);
+  toolTimer = setTimeout(() => $("toolLast").classList.remove("on"), 4000);
+}

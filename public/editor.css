@@ -183,3 +183,21 @@ body.live-only .frame{border-radius:0;max-width:none;box-shadow:none}
 .seg.hist .n{font-size:10.5px;color:var(--mute);min-width:0}
 
 #quietBtn.on{border-color:var(--hi);color:#fff;background:rgba(139,123,255,.15)}
+
+/* "What you can say" tools panel */
+.tools-panel summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--mute);margin:20px 0 6px}
+.tools-panel summary::-webkit-details-marker{display:none}
+.tools-panel summary::before{content:"▸";font-size:11px}.tools-panel[open] summary::before{content:"▾"}
+.tools-panel .badge{letter-spacing:0;text-transform:none;font-size:11.5px;padding:2px 9px}
+.tools-panel summary{flex-wrap:wrap}
+.tp-title{white-space:nowrap}
+.tp-last{flex-basis:100%;text-transform:none;letter-spacing:0;font-size:12.5px;color:#3ddc97;height:0;opacity:0;transition:opacity .3s,height .3s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tp-last.on{height:18px}
+.tp-last.on{opacity:1}
+.tool-list{max-height:360px;overflow:auto;padding-right:4px;display:grid;gap:10px}
+.tg-h{font-size:12px;font-weight:700;color:#dcdce8;margin:2px 0 4px}.tg-h span{color:var(--mute);font-weight:500;margin-left:4px}
+.tl{display:grid;gap:1px;padding:6px 9px;border-radius:9px;background:var(--ink3);margin-bottom:4px;transition:background .3s}
+.tl-t{font-size:13px;color:#ececf3;font-weight:600}
+.tl-e{font-size:12px;color:var(--mute)}
+.tl.used{animation:toolUsed 2.6s ease-out}
+@keyframes toolUsed{0%{background:linear-gradient(135deg,rgba(139,123,255,.75),rgba(255,122,182,.6));box-shadow:0 0 0 2px var(--hi)}100%{background:var(--ink3);box-shadow:0 0 0 0 transparent}}

@@ -12,6 +12,7 @@ import { checkAccessibility } from "./lib/a11y.mjs";
 import { renderDocument, textsToTranslate, THEMES, themeVars, SITE_CSS, FONTS_URL } from "./public/render.mjs";
 import { renderCheckout, renderOrderPage } from "./public/shop.mjs";
 import { createOrder, listOrders, getOrder, emailHtmlFor } from "./lib/orders.mjs";
+import { toolGuide, toolForRequest } from "./lib/toolguide.mjs";
 import { slugify } from "./lib/templates.mjs";
 
 // Local secrets (e.g. RESEND_API_KEY) live in .env, which git ignores.
@@ -38,6 +39,8 @@ const writePrefs = (v) => fs.writeFileSync(PREFS, JSON.stringify(v));
 
 const clients = new Set();
 const pushOptions = () => { const data = JSON.stringify({ options: publicOptions() }); for (const c of clients) c.write(`event: options\ndata: ${data}\n\n`); };
+const pushTool = (op) => { if (!op) return; const data = JSON.stringify({ op, at: Date.now() }); for (const c of clients) if (c._local) c.write(`event: tool\ndata: ${data}\n\n`); };
+const fromToolServer = (req) => !/Mozilla/i.test(req.headers["user-agent"] || ""); // VoiceOS's tool server isn't a browser
 const pushVersions = () => { const data = JSON.stringify({ versions: versionSummaries() }); for (const c of clients) c.write(`event: versions\ndata: ${data}\n\n`); };
 // Changes whenever the server restarts with updated files, so open editors know to reload.
 const VERSION = String(Math.max(...fs.readdirSync(path.join(ROOT, "public")).map((f) => fs.statSync(path.join(ROOT, "public", f)).mtimeMs)));
@@ -185,10 +188,13 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === "/api/site") return send(res, 200, { site: loadSite(), summary: describeSite(loadSite()), baseUrl: baseUrl() });
     if (p === "/api/versions") return send(res, 200, { versions: versionSummaries() });
+    if (p === "/api/tools") return send(res, 200, toolGuide());
+    if (fromToolServer(req)) pushTool(toolForRequest(req.method, p, (req.headers["x-filename"] || "").match(/\.(mp4|mov|m4v|webm)/i) ? "video" : "photo"));
     if (p === "/api/prefs" && req.method === "GET") return send(res, 200, { quiet: quiet() });
     if (p === "/api/prefs" && req.method === "POST") { const b = await readBody(req); writePrefs({ quiet: !!b.quiet }); return send(res, 200, { ok: true, quiet: quiet() }); }
     if (p === "/api/op" && req.method === "POST") {
       const { op, args } = await readBody(req);
+      if (fromToolServer(req)) pushTool(op);
       try {
         // Version ops that don't change the current site
         if (op === "save_version") {
