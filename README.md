@@ -40,6 +40,10 @@ VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.t
 - `public/render.mjs` — site JSON → HTML; 7 themes (warm, fresh, bold, elegant, playful, minimal, ocean). Shared by the editor and published pages.
 - VoiceOS's own AI writes the copy and fills the tool arguments, so Spoken needs no LLM API key.
 
+## Guided setup
+
+Every tool result includes `next_step`: the next basic the site is missing and the question VoiceOS should ask ("What's the business phone number?"). The owner is walked through phone, address, opening hours, what they sell and email, plus their story and real reviews when those sections exist. Template content counts as missing until the owner replaces it: the placeholder call-button number and email, the starter hours, sample menu items, the sample About text and sample reviews. "We don't have an email" skips a step (`spoken_skip_setup`); sample reviews can only be replaced or removed, never skipped. The editor shows the same list as a **Setup** checklist with the next thing to say. The logic lives in `public/setup.mjs`, shared by the server and the editor.
+
 ## Test without VoiceOS
 
 ```sh

@@ -17,7 +17,7 @@ let TOOLS = INITIAL_TOOLS;
 const APP_URL = (process.env.SPOKEN_URL || "http://localhost:4426").replace(/\/$/, "");
 const PROJECT_DIR = process.env.SPOKEN_DIR || "/Users/jimmyissa/Documents/terminal-x26";
 
-type Result = { ok: boolean; message: string; site?: unknown; change?: unknown };
+type Result = { ok: boolean; message: string; site?: unknown; change?: unknown; next_step?: unknown };
 
 // Photos live on the owner's Mac, where this tool server runs. It finds the file and uploads it to the
 // Spoken web app, which may be on another machine. The web app itself never reads the owner's disk.
@@ -127,6 +127,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const body = {
     ok: r.ok,
     message: r.message,
+    ...(r.next_step ? { next_step: r.next_step } : {}),
     ...(r.site ? { site: r.site } : {}),
     // VoiceOS draws this as a card in the notch; the model reads the fields above.
     _voiceos_glance: { blocks: [{ type: "header", title: r.message.slice(0, 80), icon: r.ok ? "globe" : "alert" }] },

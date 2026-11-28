@@ -1,5 +1,6 @@
 // Live editor: listens for site changes from the server and redraws the preview instantly.
 import { renderBody, SITE_CSS, FONTS_URL, THEMES, activateAnimations, wireForms, wireShop } from "/render.mjs";
+import { setupSteps } from "/setup.mjs";
 
 const $ = (id) => document.getElementById(id);
 const LIVE_ONLY = location.pathname === "/live";
@@ -42,6 +43,7 @@ function draw() {
     // In the editor, open checkout in a new tab so the editor stays put.
     root.querySelector(".cart-bar")?.addEventListener("click", (e) => { const a = e.target.closest(".cart-go"); if (a) { e.preventDefault(); window.open(a.href, "_blank"); } });
   }
+  drawSetup();
   $("themes").innerHTML = Object.entries(THEMES).map(([k, t]) =>
     `<button class="swatch ${site?.theme === k ? "on" : ""}" data-theme="${k}" title="${t.label}" style="--a:${t.accent};--b:${t.bg};--c:${t.text}"><span></span>${t.label}</button>`).join("");
   const pub = site?.published;
@@ -58,6 +60,21 @@ function draw() {
       $("qr").dataset.url = pub.url;
     }
   }
+}
+
+// Setup checklist: the basics the site still needs, with what to say for the next one.
+function drawSetup() {
+  const steps = setupSteps(site);
+  const left = steps.filter((s) => !s.done);
+  $("setupCard").classList.toggle("hidden", !steps.length);
+  if (!steps.length) return;
+  $("setupCount").textContent = `${steps.length - left.length}/${steps.length}`;
+  $("setupBar").style.width = `${((steps.length - left.length) / steps.length) * 100}%`;
+  const next = left[0];
+  $("setup").innerHTML = steps.map((s) => `<li class="${s.done ? "done" : ""}${s === next ? " next" : ""}${s.skipped ? " skipped" : ""}">
+    <span class="ck">${s.done ? (s.skipped ? "–" : "✓") : ""}</span><span class="sl">${escapeHtml(s.label)}${s.skipped ? " <em>skipped</em>" : ""}</span>
+    ${s === next ? `<div class="say-next">Say: “${escapeHtml(s.example)}”</div>` : ""}</li>`).join("")
+    + (left.length ? "" : `<li class="all-done">${site.published ? "All set and live." : "All the basics are in. Say “publish it”."}</li>`);
 }
 
 // "Try saying": the next three things this site doesn't have yet; the rest go under "More ideas".
