@@ -153,7 +153,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     message: r.message,
     ...(r.site ? { site: r.site } : {}),
     // VoiceOS draws this as a card in the notch; the model reads the fields above.
-    _voiceos_glance: { blocks: [{ type: "header", title: r.ok ? r.message.slice(0, 80) : "Couldn't do that", icon: r.ok ? "globe" : "alert" }] },
+    _voiceos_glance: { blocks: [{ type: "header", title: r.message.slice(0, 80), icon: r.ok ? "globe" : "alert" }] },
   };
   return { content: [{ type: "text", text: JSON.stringify(body) }], isError: !r.ok };
 });

@@ -125,7 +125,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "content-type": type, "content-length": total, "accept-ranges": "bytes", "cache-control": "public, max-age=3600" });
       return fs.createReadStream(full).pipe(res);
     }
-    if (p === "/api/messages" && req.method === "GET") return send(res, 200, { messages: listMessages().slice().reverse() });
+    if (p === "/api/messages" && req.method === "GET") { const cur = loadSite(); const all = listMessages(); return send(res, 200, { messages: (url.searchParams.get("all") || !cur ? all : all.filter((m) => m.site === cur.business.name)).slice().reverse() }); }
     if (p === "/api/messages" && req.method === "POST") {
       try {
         const m = addMessage(await readBody(req));
@@ -184,7 +184,7 @@ const server = http.createServer(async (req, res) => {
     const pageOpts = (site, slug) => ({ fonts: FONTS_URL, themeVars: themeVars(site.theme, site.colors), siteCss: SITE_CSS, backUrl: site.published && site.published.slug === slug ? `/s/${slug}` : "/live" });
     if (p.startsWith("/checkout/")) {
       const slug = decodeURIComponent(p.slice(10));
-      const site = siteForSlug(slug);
+      const site = url.searchParams.get("from") === "pub" ? (loadPublished(slug) || siteForSlug(slug)) : siteForSlug(slug);
       return site ? send(res, 200, renderCheckout(site, url.searchParams.get("items"), pageOpts(site, slug)), TYPES[".html"]) : send(res, 404, "Shop not found.", "text/plain");
     }
     const om = p.match(/^\/order\/(SP-\d+)(\/email)?$/);
@@ -193,13 +193,16 @@ const server = http.createServer(async (req, res) => {
       if (!order) return send(res, 404, "Order not found.", "text/plain");
       if (om[2]) return send(res, 200, emailHtmlFor(order.id) || "No email.", TYPES[".html"]);
       const slug = slugify(order.site);
-      const site = siteForSlug(slug) || loadSite();
+      // the site may have been cleared since; fall back to a plain page so the receipt still shows
+      const site = siteForSlug(slug) || loadSite() || { business: { name: order.site, hours: {} }, theme: "minimal", sections: [] };
       return send(res, 200, renderOrderPage(site, order, pageOpts(site, slug)), TYPES[".html"]);
     }
-    if (p === "/api/orders" && req.method === "GET") return send(res, 200, { orders: listOrders().slice().reverse() });
+    const forCurrent = (list) => { const cur = loadSite(); return url.searchParams.get("all") || !cur ? list : list.filter((x) => x.site === cur.business.name); };
+    if (p === "/api/orders" && req.method === "GET") return send(res, 200, { orders: forCurrent(listOrders()).slice().reverse() });
     if (p === "/api/orders" && req.method === "POST") {
       const body = await readBody(req);
-      const site = siteForSlug(String(body.slug || "")) || loadSite();
+      const slugIn = String(body.slug || "");
+      const site = (body.from === "pub" ? loadPublished(slugIn) : null) || siteForSlug(slugIn) || loadSite();
       try {
         if (!site) throw new OpError("This shop isn't available.");
         const order = await createOrder(site, body);

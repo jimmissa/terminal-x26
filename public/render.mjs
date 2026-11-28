@@ -56,7 +56,7 @@ function section(s, site) {
         <p class="eyebrow">${esc([b.type, b.city].filter(Boolean).join(" · "))}</p>
         <h1>${esc(s.heading)}</h1>
         ${s.subheading ? `<p class="lead">${esc(s.subheading)}</p>` : ""}
-        ${s.button ? `<a class="btn" href="#contact">${esc(s.button)}</a>` : ""}
+        ${s.button && ctaHref(site) ? `<a class="btn" href="${ctaHref(site)}">${esc(s.button)}</a>` : ""}
       </div></section>`;
     case "announcement": return `<section ${attrs}><div class="wrap"><p><span class="spark" aria-hidden="true">✦</span>${esc(s.text)}<span class="spark" aria-hidden="true">✦</span></p></div></section>`;
     case "about": return `<section ${attrs}><div class="wrap about-grid">
@@ -115,6 +115,12 @@ function section(s, site) {
       </div></div></section>`;
     default: return "";
   }
+}
+
+// The header's main button points at the most useful section that exists; hidden if there's none yet.
+function ctaHref(site) {
+  const t = ["shop", "menu", "form", "call", "contact", "map", "hours"].find((x) => site.sections.some((s) => s.type === x));
+  return t ? `#${t}` : "";
 }
 
 // A banner with an end date hides itself once that date has passed ("2-for-1 until Sunday").
@@ -216,7 +222,7 @@ function renderBodyIn(site, lang) {
   const navLinks = site.sections.filter((s) => s.type in NAV).map((s) => `<a href="#${s.type}">${esc(NAV[s.type] || (s.heading && s.heading.length <= 14 ? s.heading : "Menu"))}</a>`).join("");
   const cta = site.sections.find((s) => s.type === "hero")?.button;
   return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}" style="${themeVars(site.theme, site.colors)}"${lang ? ` lang="${esc(lang)}" dir="${isRtl(lang) ? "rtl" : "ltr"}"` : ""}>
-  <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${languageSwitch(site, lang)}${cta ? `<a class="btn small" href="#contact">${esc(cta)}</a>` : ""}</div></header>
+  <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${languageSwitch(site, lang)}${cta && ctaHref(site) ? `<a class="btn small" href="${ctaHref(site)}">${esc(cta)}</a>` : ""}</div></header>
   ${site.sections.filter((s) => !bannerExpired(s)).map((s) => section(s, site)).join("\n")}
   ${site.sections.some((s) => s.type === "call") && b.phone ? `<a class="float-call" href="tel:${esc(b.phone.replace(/[^+\d]/g, ""))}">📞 Call now</a>` : ""}
   <footer class="foot"><div class="wrap foot-inner"><span class="logo">${esc(b.name)}</span>${b.address ? `<span>${esc(b.address)}</span>` : ""}<span>© ${new Date().getFullYear()} · Built by voice</span></div></footer>
@@ -486,5 +492,5 @@ export function renderDocument(site, lang) {
 ${seoHead(code === "en" ? site : translateSite(site, site.translations[code].texts || {}))}${alts}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${FONTS_URL}">
 <style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site, code === "en" ? null : code)}
-<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(slug)} || location.pathname.split("/").pop(), "");(${trackTaps.toString()})(${JSON.stringify(slug)} || location.pathname.split("/").pop());</script></body></html>`;
+<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(slug)} || location.pathname.split("/").pop(), "", "pub");(${trackTaps.toString()})(${JSON.stringify(slug)} || location.pathname.split("/").pop());</script></body></html>`;
 }
