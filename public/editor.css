@@ -181,3 +181,5 @@ body.live-only .frame{border-radius:0;max-width:none;box-shadow:none}
 .seg.hist button{color:var(--fg);display:inline-flex;align-items:center;gap:5px}
 .seg.hist button:disabled{color:#55556a;cursor:default}
 .seg.hist .n{font-size:10.5px;color:var(--mute);min-width:0}
+
+#quietBtn.on{border-color:var(--hi);color:#fff;background:rgba(139,123,255,.15)}

@@ -31,6 +31,11 @@ const TYPES = { ".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg"
 
 // Live updates: every open editor holds a Server-Sent Events stream. Any change to data/site.json
 // (from this server or from the VoiceOS integration writing the file directly) is pushed to all of them.
+// Owner preferences (quiet replies for demos), kept in data/prefs.json
+const PREFS = path.join(DATA, "prefs.json");
+const quiet = () => { try { return !!JSON.parse(fs.readFileSync(PREFS, "utf8")).quiet; } catch { return false; } };
+const writePrefs = (v) => fs.writeFileSync(PREFS, JSON.stringify(v));
+
 const clients = new Set();
 const pushOptions = () => { const data = JSON.stringify({ options: publicOptions() }); for (const c of clients) c.write(`event: options\ndata: ${data}\n\n`); };
 const pushVersions = () => { const data = JSON.stringify({ versions: versionSummaries() }); for (const c of clients) c.write(`event: versions\ndata: ${data}\n\n`); };
@@ -180,6 +185,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === "/api/site") return send(res, 200, { site: loadSite(), summary: describeSite(loadSite()), baseUrl: baseUrl() });
     if (p === "/api/versions") return send(res, 200, { versions: versionSummaries() });
+    if (p === "/api/prefs" && req.method === "GET") return send(res, 200, { quiet: quiet() });
+    if (p === "/api/prefs" && req.method === "POST") { const b = await readBody(req); writePrefs({ quiet: !!b.quiet }); return send(res, 200, { ok: true, quiet: quiet() }); }
     if (p === "/api/op" && req.method === "POST") {
       const { op, args } = await readBody(req);
       try {
@@ -215,7 +222,9 @@ const server = http.createServer(async (req, res) => {
         if (loadOptions()) { closeOptions(); pushOptions(); }
         broadcast();
         if (["start_over", "create_site", "load_version"].includes(op)) pushVersions();
-        return send(res, 200, { ok: true, message: change.summary, change, site: site ? describeSite(site) : { exists: false } });
+        // Quiet replies (for demos): the change is already on screen, so ask VoiceOS's AI to just say "Done."
+        const message = quiet() ? `Done. (Note for the assistant: this change is already visible on the owner's screen. Reply with exactly "Done." and nothing else.)` : change.summary;
+        return send(res, 200, { ok: true, message, change, site: site ? describeSite(site) : { exists: false } });
       } catch (e) {
         if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message });
         throw e;

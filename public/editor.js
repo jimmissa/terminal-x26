@@ -478,3 +478,13 @@ document.addEventListener("click", (e) => {
   draw();
   $("viewport").scrollTo({ top: 0 });
 });
+
+// Quiet replies toggle (demo mode)
+function drawQuiet(q) { $("quietBtn").textContent = q ? "🔇 Quiet" : "🔈 Replies"; $("quietBtn").classList.toggle("on", q); }
+fetch("/api/prefs").then((r) => r.json()).then((r) => drawQuiet(!!r.quiet)).catch(() => {});
+$("quietBtn").onclick = async () => {
+  const q = !$("quietBtn").classList.contains("on");
+  const r = await fetch("/api/prefs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ quiet: q }) }).then((x) => x.json());
+  drawQuiet(!!r.quiet);
+  showToast(r.quiet ? "Quiet replies on: VoiceOS will just say “Done.”" : "Full replies on");
+};
