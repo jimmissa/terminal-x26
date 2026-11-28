@@ -693,6 +693,45 @@
       }
     },
     {
+      "name": "spoken_save_version",
+      "title": "Save a version",
+      "description": "Save the whole Spoken website as it is now as a numbered version (v1, v2, …), optionally with a name (\"save this as Airplane website\", \"save this version\"). The owner can return to it later. Starting over or building a new site autosaves the old one too.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Optional name, e.g. Airplane website. Defaults to the business name."
+          }
+        }
+      }
+    },
+    {
+      "name": "spoken_open_version",
+      "title": "Go back to a version",
+      "description": "Switch the Spoken website to a saved version: by number (\"v1\", \"version 3\"), by name (\"the airplane website\"), or \"latest\" / \"first\". The current site is kept in undo history, so \"undo\" returns to it. Call spoken_list_versions first if unsure which exist.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ]
+      }
+    },
+    {
+      "name": "spoken_list_versions",
+      "title": "List versions",
+      "description": "List the saved versions of the Spoken website (number, name, time).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "name": "spoken_undo",
       "title": "Undo",
       "description": "Undo the last change to the Spoken website.",

@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage } from "./lib/store.mjs";
+import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage, saveVersion, loadVersion, deleteVersion, versionSummaries, deleteUpload } from "./lib/store.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
 import { renderDocument, THEMES, themeVars, SITE_CSS, FONTS_URL } from "./public/render.mjs";
 import { renderCheckout, renderOrderPage } from "./public/shop.mjs";
@@ -28,6 +28,7 @@ const TYPES = { ".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg"
 // Live updates: every open editor holds a Server-Sent Events stream. Any change to data/site.json
 // (from this server or from the VoiceOS integration writing the file directly) is pushed to all of them.
 const clients = new Set();
+const pushVersions = () => { const data = JSON.stringify({ versions: versionSummaries() }); for (const c of clients) c.write(`event: versions\ndata: ${data}\n\n`); };
 // Changes whenever the server restarts with updated files, so open editors know to reload.
 const VERSION = String(Math.max(...fs.readdirSync(path.join(ROOT, "public")).map((f) => fs.statSync(path.join(ROOT, "public", f)).mtimeMs)));
 let lastSent = "";
@@ -52,6 +53,8 @@ function runOp(op, args) {
   if (op === "undo") return undo();
   if (op === "publish") return publish(baseUrl());
   if (op === "start_over") return startOver();
+  if (op === "load_version") return loadVersion(args?.version);
+  if (op === "create_site" && loadSite()) { try { saveVersion(`Autosave: ${loadSite().business.name}`, { auto: true }); } catch { /* ignore */ } }
   if (op === "reset") { reset(); return { site: null, change: { summary: "Cleared the site" } }; }
   return commit(op, args || {});
 }
@@ -70,6 +73,17 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (p === "/api/uploads") return send(res, 200, { uploads: listUploads() });
+    const del = p.match(/^\/api\/uploads\/([a-z0-9]+)$/);
+    if (del && req.method === "DELETE") {
+      try {
+        const u = deleteUpload(del[1]);
+        const cur = loadSite();
+        const used = cur && JSON.stringify(cur).includes(u.url);
+        if (used) { commit("forget_media", { url: u.url, name: u.name }); broadcast(); }
+        for (const c of clients) c.write(`event: uploads\ndata: ${JSON.stringify({ uploads: listUploads() })}\n\n`);
+        return send(res, 200, { ok: true, message: used ? `Removed “${u.name}” and took it off your site` : `Removed “${u.name}”` });
+      } catch (e) { if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message }); throw e; }
+    }
     if (p === "/api/upload" && req.method === "POST") {
       const chunks = []; let size = 0;
       for await (const c of req) { size += c.length; if (size > 400e6) return send(res, 413, { ok: false, message: "That file is over 400 MB." }); chunks.push(c); }
@@ -118,11 +132,28 @@ const server = http.createServer(async (req, res) => {
       } catch (e) { if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message }); throw e; }
     }
     if (p === "/api/site") return send(res, 200, { site: loadSite(), summary: describeSite(loadSite()), baseUrl: baseUrl() });
+    if (p === "/api/versions") return send(res, 200, { versions: versionSummaries() });
     if (p === "/api/op" && req.method === "POST") {
       const { op, args } = await readBody(req);
       try {
+        // Version ops that don't change the current site
+        if (op === "save_version") {
+          const v = saveVersion(args?.name);
+          pushVersions();
+          return send(res, 200, { ok: true, message: `Saved as v${v.n} “${v.name}”` });
+        }
+        if (op === "list_versions") {
+          const vs = versionSummaries();
+          return send(res, 200, { ok: true, message: vs.length ? vs.map((v) => `v${v.n} “${v.name}”${v.auto ? " (autosave)" : ""}`).join(", ") : "No saved versions yet.", site: { versions: vs } });
+        }
+        if (op === "delete_version") {
+          const v = deleteVersion(args?.version);
+          pushVersions();
+          return send(res, 200, { ok: true, message: `Deleted v${v.n} “${v.name}”` });
+        }
         const { site, change } = runOp(op, args);
         broadcast();
+        if (["start_over", "create_site", "load_version"].includes(op)) pushVersions();
         return send(res, 200, { ok: true, message: change.summary, change, site: site ? describeSite(site) : { exists: false } });
       } catch (e) {
         if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message });

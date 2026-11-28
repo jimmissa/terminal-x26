@@ -19,6 +19,8 @@ const TIPS_EMPTY = ["I run a bakery in Mississauga called Rise & Crumb. Make me 
 async function op(name, args = {}) {
   const r = await fetch("/api/op", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: name, args }) }).then((r) => r.json());
   if (!r.ok) showToast(r.message, true);
+  else if (["save_version", "delete_version"].includes(name)) showToast(r.message);
+  return r;
 }
 
 let stopEffects = () => {};
@@ -75,7 +77,7 @@ function suggestions() {
     [!site.colors, "Make it navy with gold buttons"],
     [!site.published, "Publish it"],
   ].filter(([c]) => c).map(([, t]) => t);
-  return { top: all.slice(0, 3), more: [...all.slice(3), "Any new orders?", "Do I have any new messages?", "Undo that", "Start over"] };
+  return { top: all.slice(0, 3), more: [...all.slice(3), "Save this version as Version A", "Go back to v1", "Any new orders?", "Do I have any new messages?", "Undo that", "Start over"] };
 }
 
 const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -198,9 +200,19 @@ const PHOTO_SECTIONS = ["hero", "about", "gallery"];
 async function loadUploads() { drawUploads((await fetch("/api/uploads").then((r) => r.json())).uploads); }
 function drawUploads(list) {
   $("photos").innerHTML = list.slice().reverse().map((u) => u.kind === "video"
-    ? `<div class="vthumb" draggable="true" data-video="${u.url}" data-poster="${u.poster || ""}" title="${escapeHtml(u.name)}">${u.poster ? `<img src="${u.poster}" draggable="false">` : ""}<span>▶</span></div>`
-    : `<img src="${u.url}" title="${escapeHtml(u.name)}" draggable="true" data-url="${u.url}">`).join("");
+    ? `<div class="thumb vthumb" draggable="true" data-id="${u.id}" data-video="${u.url}" data-poster="${u.poster || ""}" title="${escapeHtml(u.name)}">${u.poster ? `<img src="${u.poster}" draggable="false">` : ""}<span>▶</span><button class="del" type="button" title="Remove ${escapeHtml(u.name)}" aria-label="Remove">×</button></div>`
+    : `<div class="thumb" draggable="true" data-id="${u.id}" data-url="${u.url}" title="${escapeHtml(u.name)}"><img src="${u.url}" draggable="false"><button class="del" type="button" title="Remove ${escapeHtml(u.name)}" aria-label="Remove">×</button></div>`).join("");
 }
+// Hover a thumbnail, click × to remove it (and take it off the site if it's in use).
+$("photos").addEventListener("click", async (e) => {
+  const b = e.target.closest(".del");
+  if (!b) return;
+  e.stopPropagation();
+  const t = b.closest(".thumb");
+  t.classList.add("removing");
+  const r = await fetch(`/api/uploads/${t.dataset.id}`, { method: "DELETE" }).then((r) => r.json());
+  showToast(r.message, !r.ok);
+});
 const isVideo = (f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
 async function upload(file, sectionType, productId) {
   if (!file.type.startsWith("image/") && !isVideo(file)) return showToast("Use a photo, or an MP4/MOV video.", true);
@@ -217,9 +229,10 @@ $("drop").addEventListener("dragover", (e) => { e.preventDefault(); $("drop").cl
 $("drop").addEventListener("dragleave", () => $("drop").classList.remove("over"));
 $("drop").addEventListener("drop", (e) => { e.preventDefault(); $("drop").classList.remove("over"); [...e.dataTransfer.files].forEach((f) => upload(f)); });
 $("photos").addEventListener("dragstart", (e) => {
-  const v = e.target.closest?.(".vthumb");
-  if (v) e.dataTransfer.setData("text/x-spoken-video", JSON.stringify({ video: v.dataset.video, poster: v.dataset.poster || null }));
-  else if (e.target.dataset.url) e.dataTransfer.setData("text/x-spoken-photo", e.target.dataset.url);
+  const t = e.target.closest?.(".thumb");
+  if (!t) return;
+  if (t.dataset.video) e.dataTransfer.setData("text/x-spoken-video", JSON.stringify({ video: t.dataset.video, poster: t.dataset.poster || null }));
+  else e.dataTransfer.setData("text/x-spoken-photo", t.dataset.url);
 });
 
 const targetSection = (e) => {
@@ -261,6 +274,26 @@ $("viewport").addEventListener("drop", (e) => {
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => e.preventDefault());
 
+// ---- Versions: saved snapshots of the site ----
+function drawVersions(list) {
+  const named = list.slice().reverse();
+  $("versions").innerHTML = named.length ? named.map((v) => `<li class="${v.auto ? "auto" : ""}"><button class="v-open" data-v="${v.id}" title="Open this version">
+    <span class="v-n">v${v.n}</span><span class="v-name">${escapeHtml(v.name)}</span><time>${new Date(v.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time></button>
+    <button class="v-del" data-v="${v.id}" title="Delete this version" aria-label="Delete">×</button></li>`).join("")
+    : `<li class="muted small">Say “save this version as Airplane website”.</li>`;
+}
+fetch("/api/versions").then((r) => r.json()).then((r) => drawVersions(r.versions));
+$("versions").addEventListener("click", (e) => {
+  const open = e.target.closest(".v-open"), del = e.target.closest(".v-del");
+  if (open) op("load_version", { version: open.dataset.v });
+  if (del) op("delete_version", { version: del.dataset.v });
+});
+$("saveVersionBtn").onclick = () => {
+  if (!site) return showToast("Build a site first.", true);
+  const name = prompt("Name this version", site.business.name);
+  if (name !== null) op("save_version", { name }).then(() => {});
+};
+
 // ---- Orders from the shop checkout, live ----
 let orders = [];
 const fmt = (n) => `$${Number(n).toFixed(2)}`;
@@ -292,6 +325,7 @@ function connect() {
     if (window.__spokenVersion && window.__spokenVersion !== v) location.reload();
     window.__spokenVersion = v;
   });
+  es.addEventListener("versions", (e) => drawVersions(JSON.parse(e.data).versions));
   es.addEventListener("order", (e) => {
     const o = JSON.parse(e.data);
     orders.unshift(o);

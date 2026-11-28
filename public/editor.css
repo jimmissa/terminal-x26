@@ -132,3 +132,25 @@ body.live-only .frame{border-radius:0;max-width:none;box-shadow:none}
 .o-who{display:block;color:#cfcfe0;font-size:12.5px;margin-top:3px}
 .site .product.product-in{animation:productIn .8s cubic-bezier(.2,1.2,.4,1)}
 @keyframes productIn{0%{transform:scale(.7) translateY(30px);opacity:0}100%{transform:none;opacity:1}}
+
+/* thumbnails with a remove button */
+.photos .thumb{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;cursor:grab;box-shadow:0 0 0 1px #2a2a37;background:#222}
+.photos .thumb img{width:100%;height:100%;object-fit:cover;border-radius:0;box-shadow:none;cursor:grab}
+.photos .thumb:hover{box-shadow:0 0 0 2px var(--hi)}
+.photos .thumb .del{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(10,10,16,.82);color:#fff;font-size:15px;line-height:22px;padding:0;text-align:center;opacity:0;transform:scale(.7);transition:opacity .15s,transform .15s,background .15s;z-index:2}
+.photos .thumb:hover .del,.photos .thumb .del:focus-visible{opacity:1;transform:scale(1)}
+.photos .thumb .del:hover{background:#e5484d}
+.photos .thumb.removing{opacity:.3;transition:opacity .2s}
+/* versions */
+.mini{float:right;background:var(--ink3);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:2px 9px;font-size:12px;letter-spacing:0;text-transform:none;cursor:pointer}
+.mini:hover{border-color:var(--hi)}
+.versions{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.versions li{display:flex;gap:4px;align-items:stretch}
+.versions .v-open{flex:1;display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;text-align:left;background:var(--ink3);border:1px solid transparent;color:#dcdce8;border-radius:10px;padding:8px 10px;font-size:13.5px;cursor:pointer}
+.versions .v-open:hover{border-color:var(--hi)}
+.versions .v-n{font-weight:800;color:#b9b2ff;font-size:12px}
+.versions .v-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.versions time{color:var(--mute);font-size:11.5px}
+.versions li.auto .v-open{opacity:.7}
+.versions .v-del{background:none;border:0;color:var(--mute);cursor:pointer;font-size:15px;padding:0 6px;opacity:0}
+.versions li:hover .v-del{opacity:1}.versions .v-del:hover{color:#e5484d}
