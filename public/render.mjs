@@ -16,7 +16,7 @@ const photo = (id, w = 1600) => !id ? "" : /^https?:/.test(id) ? id : `https://i
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const paras = (s) => esc(s).split(/\n{2,}|\n/).map((p) => `<p>${p}</p>`).join("");
 const DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];
-const NAV = { about: "About", menu: null, gallery: "Gallery", testimonials: "Reviews", hours: "Visit", contact: "Contact" };
+const NAV = { about: "About", menu: null, gallery: "Gallery", testimonials: "Reviews", hours: "Hours", map: "Find us", contact: "Contact" };
 
 const lum = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 
@@ -71,17 +71,27 @@ function section(s, site) {
       </div></section>`;
     case "hours": {
       const today = DAYS[(new Date().getDay() + 6) % 7][0];
-      return `<section ${attrs}><div class="wrap hours-grid">
-      <div><h2>${esc(s.heading)}</h2>
-        <table class="hours">${DAYS.map(([k, d]) => `<tr class="${k === today ? "today" : ""}"><td>${d}</td><td>${esc(b.hours?.[k] || "—")}</td></tr>`).join("")}</table></div>
-      <div class="visit"><div class="addr"><p class="eyebrow">Find us</p><p class="big">${esc(b.address)}</p></div>
-        <iframe class="map" loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(b.address || b.city || "")}&z=14&output=embed"></iframe></div>
+      return `<section ${attrs}><div class="wrap narrow-wrap">
+      <div class="head"><h2>${esc(s.heading)}</h2></div>
+        <table class="hours">${DAYS.map(([k, d]) => `<tr class="${k === today ? "today" : ""}"><td>${d}${k === today ? ' <span class="today-tag">Today</span>' : ""}</td><td>${esc(b.hours?.[k] || "—")}</td></tr>`).join("")}</table>
       </div></section>`;
     }
+    case "map": {
+      const where = b.address || b.city || b.name;
+      return `<section ${attrs}><div class="wrap map-grid">
+      <div class="addr"><p class="eyebrow">Find us</p><h2>${esc(s.heading)}</h2><p class="big">${esc(where)}</p>
+        <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(where)}">Get directions →</a></div>
+      <iframe class="map" src="https://maps.google.com/maps?q=${encodeURIComponent(where)}&z=15&output=embed"></iframe>
+      </div></section>`;
+    }
+    case "call": return `<section ${attrs}><div class="wrap call-band">
+      <div><p class="eyebrow">${esc(s.subheading || "Talk to a real person")}</p><h2>${esc(s.heading)}</h2></div>
+      <a class="call-btn" href="tel:${esc((b.phone || "").replace(/[^+\d]/g, ""))}"><span class="ring">📞</span><span><small>Tap to call</small>${esc(b.phone)}</span></a>
+      </div></section>`;
     case "contact": return `<section ${attrs}><div class="wrap"><div class="contact-card">
       <h2>${esc(s.heading)}</h2>${s.body ? `<p class="sub">${esc(s.body)}</p>` : ""}
       <div class="contact-row">${b.phone ? `<a class="chip" href="tel:${esc(b.phone)}">☎&nbsp; ${esc(b.phone)}</a>` : ""}${b.email ? `<a class="chip" href="mailto:${esc(b.email)}">✉&nbsp; ${esc(b.email)}</a>` : ""}</div>
-      ${s.button ? `<a class="btn" href="mailto:${esc(b.email)}">${esc(s.button)}</a>` : ""}
+      ${s.button && b.email ? `<a class="btn" href="mailto:${esc(b.email)}">${esc(s.button)}</a>` : ""}
       </div></div></section>`;
     default: return "";
   }
@@ -94,7 +104,8 @@ export function renderBody(site) {
   return `<div class="site theme-${esc(site.theme)}" style="${themeVars(site.theme, site.colors)}">
   <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${cta ? `<a class="btn small" href="#contact">${esc(cta)}</a>` : ""}</div></header>
   ${site.sections.map((s) => section(s, site)).join("\n")}
-  <footer class="foot"><div class="wrap foot-inner"><span class="logo">${esc(b.name)}</span><span>${esc(b.address)}</span><span>© ${new Date().getFullYear()} · Built by voice</span></div></footer>
+  ${site.sections.some((s) => s.type === "call") && b.phone ? `<a class="float-call" href="tel:${esc(b.phone.replace(/[^+\d]/g, ""))}">📞 Call now</a>` : ""}
+  <footer class="foot"><div class="wrap foot-inner"><span class="logo">${esc(b.name)}</span>${b.address ? `<span>${esc(b.address)}</span>` : ""}<span>© ${new Date().getFullYear()} · Built by voice</span></div></footer>
 </div>`;
 }
 
@@ -157,6 +168,23 @@ export const SITE_CSS = `
 .site .visit{display:grid;gap:16px}
 .site .addr .big{font-size:22px;font-family:var(--hfont)}
 .site .map{width:100%;height:280px;border:0;border-radius:var(--radius);filter:saturate(.85)}
+.site .narrow-wrap{max-width:640px}
+.site .today-tag{font-size:11px;background:var(--accent);color:var(--on-accent);padding:2px 8px;border-radius:999px;margin-left:8px;vertical-align:2px}
+.site .s-map{background:var(--surface)}
+.site .map-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:48px;align-items:center}
+.site .map-grid .map{height:360px}
+.site .map-grid .btn{margin-top:8px}
+.site .s-call{background:var(--accent);color:var(--on-accent);padding:56px 0}
+.site .s-call h2{color:var(--on-accent);margin:0}
+.site .s-call .eyebrow{color:var(--on-accent);opacity:.8}
+.site .call-band{display:flex;align-items:center;justify-content:space-between;gap:28px;flex-wrap:wrap}
+.site .call-btn{display:flex;align-items:center;gap:16px;background:var(--on-accent);color:var(--accent);padding:16px 28px 16px 18px;border-radius:999px;font-size:24px;font-weight:700;box-shadow:0 14px 30px -12px rgba(0,0,0,.4);transition:transform .2s}
+.site .call-btn:hover{transform:scale(1.04)}
+.site .call-btn small{display:block;font-size:12px;font-weight:600;opacity:.7;letter-spacing:.06em;text-transform:uppercase}
+.site .ring{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--accent);font-size:24px;animation:ring 2.4s ease-in-out infinite}
+@keyframes ring{0%,100%{transform:rotate(0)}5%,15%{transform:rotate(-14deg)}10%,20%{transform:rotate(14deg)}25%{transform:rotate(0)}}
+.site .float-call{position:sticky;bottom:20px;float:right;margin:-70px 20px 20px 0;z-index:6;background:var(--accent);color:var(--on-accent);padding:14px 22px;border-radius:999px;font-weight:700;box-shadow:0 14px 30px -10px rgba(0,0,0,.45);animation:pop .4s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
 .site .contact-card{background:var(--accent);color:var(--on-accent);border-radius:var(--radius);padding:64px 40px;text-align:center}
 .site .contact-card h2{color:var(--on-accent)}
 .site .contact-card .sub{color:var(--on-accent);opacity:.85}
@@ -171,11 +199,12 @@ export const SITE_CSS = `
 .site.theme-elegant .s .head h2::after{content:"";display:block;width:56px;height:1px;background:var(--accent);margin:18px auto 0}
 .site.theme-playful .quote{transform:rotate(-1deg)}.site.theme-playful .quote:nth-child(2){transform:rotate(1.2deg)}
 @media (max-width:760px){
- .site .about-grid,.site .hours-grid,.site .items{grid-template-columns:1fr;gap:32px}
+ .site .about-grid,.site .hours-grid,.site .items,.site .map-grid{grid-template-columns:1fr;gap:32px}
  .site .nav nav{display:none}
  .site .gal{grid-template-columns:1fr 1fr;grid-auto-rows:160px}
  .site .s{padding:64px 0}
 }
+.site.narrow .map-grid{grid-template-columns:1fr}
 .site.narrow .about-grid,.site.narrow .hours-grid,.site.narrow .items{grid-template-columns:1fr;gap:32px}
 .site.narrow .nav nav{display:none}
 .site.narrow .gal{grid-template-columns:1fr 1fr;grid-auto-rows:160px}

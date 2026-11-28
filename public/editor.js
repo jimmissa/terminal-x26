@@ -15,7 +15,7 @@ let seenChange = null;
 const feed = [];
 
 const TIPS_EMPTY = ["I run a bakery in Mississauga called Rise & Crumb. Make me a website.", "Make me a website for my barbershop, Fade Street, in Toronto."];
-const TIPS = ["Make it feel more elegant", "Add a banner saying we're closed on Monday", "Change the croissant price to $5", "Use a coffee photo at the top", "Move the reviews above the menu", "We're open Sundays 10 to 4", "Undo that", "Publish it"];
+const TIPS = ["Add Google Maps — we're at 100 City Centre Drive", "Add a button so people can call us", "Add our menu", "Add our opening hours", "Add a photo gallery", "Make it navy with gold buttons", "Add a banner saying we're closed Monday", "Undo that", "Publish it"];
 
 async function op(name, args = {}) {
   const r = await fetch("/api/op", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: name, args }) }).then((r) => r.json());

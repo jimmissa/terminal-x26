@@ -1,13 +1,13 @@
 // One list of tools, used both to write voiceos.integration.json and by server.ts.
 // `op` is the operation name in ../lib/ops.mjs (or undo/publish/show handled by the web app).
 
-const SECTION = { type: "string", description: "Which section, as the user said it: header, banner, about, menu, services, prices, gallery, photos, reviews, hours, location, contact. Use \"that\" for the section just changed." };
+const SECTION = { type: "string", description: "Which section, as the user said it: header, banner, about, menu, services, prices, gallery, photos, reviews, hours, map, call button, contact. Use \"that\" for the section just changed." };
 const THEME_ENUM = ["warm", "fresh", "bold", "elegant", "playful", "minimal", "ocean"];
 
 export const TOOLS = [
   {
     name: "spoken_create_site", op: "create_site", title: "Build a new website",
-    description: "Build a brand-new small-business website in Spoken from a description of the business. Use when the user describes their business and asks for a website (\"I run a bakery in Mississauga called Rise & Crumb, make me a site\"). Replaces any current site.",
+    description: "Start a brand-new small-business website in Spoken from a description of the business. It starts as a blank canvas with just a header (name, tagline, photo); everything else is added by voice afterwards. Use when the user describes their business and asks for a website (\"I run a bakery in Mississauga called Rise & Crumb, make me a site\"). Replaces any current site.",
     inputSchema: { type: "object", properties: {
       business_name: { type: "string", description: "The business name exactly as the user said it. If they didn't name it, invent a short, warm name." },
       business_type: { type: "string", description: "What the business is, in 1-3 words: bakery, cafe, barbershop, yoga studio, dental clinic, florist..." },
@@ -23,9 +23,12 @@ export const TOOLS = [
   },
   {
     name: "spoken_add_section", op: "add_section", title: "Add a section",
-    description: "Add a section to the Spoken website: header, banner (a one-line announcement bar like \"Closed Monday\" or \"20% off this week\"), about, menu (also services, pricing, classes), gallery, reviews, hours (with map), or contact.",
+    description: "Add a feature or section to the Spoken website: banner (one-line announcement bar like \"Closed Monday\"), about, menu (also services, pricing, classes), gallery, reviews, hours (opening hours table), map (Google Maps with directions), call (click-to-call button that dials the business), or contact (phone and email). Pass phone/email/address if the user says them.",
     inputSchema: { type: "object", properties: {
-      type: { type: "string", description: "hero, announcement (banner), about, menu (services/pricing), gallery, testimonials (reviews), hours, or contact." },
+      type: { type: "string", description: "announcement (banner), about, menu (services/pricing), gallery, testimonials (reviews), hours, map (Google Maps), call (click-to-call), contact, or hero." },
+      phone: { type: "string", description: "Business phone number, if the user said it." },
+      email: { type: "string", description: "Business email, if the user said it." },
+      address: { type: "string", description: "Street address for the map, if the user said it." },
       position: { type: "string", description: "Where: top, bottom, after <section>, before <section>. Omit for the natural spot." },
       heading: { type: "string", description: "Heading, if the user gave one." },
       body: { type: "string", description: "Body text (for a banner, the announcement text). Write it in the business's voice." },

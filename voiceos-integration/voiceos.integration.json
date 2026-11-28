@@ -36,7 +36,7 @@
     {
       "name": "spoken_create_site",
       "title": "Build a new website",
-      "description": "Build a brand-new small-business website in Spoken from a description of the business. Use when the user describes their business and asks for a website (\"I run a bakery in Mississauga called Rise & Crumb, make me a site\"). Replaces any current site.",
+      "description": "Start a brand-new small-business website in Spoken from a description of the business. It starts as a blank canvas with just a header (name, tagline, photo); everything else is added by voice afterwards. Use when the user describes their business and asks for a website (\"I run a bakery in Mississauga called Rise & Crumb, make me a site\"). Replaces any current site.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -88,13 +88,25 @@
     {
       "name": "spoken_add_section",
       "title": "Add a section",
-      "description": "Add a section to the Spoken website: header, banner (a one-line announcement bar like \"Closed Monday\" or \"20% off this week\"), about, menu (also services, pricing, classes), gallery, reviews, hours (with map), or contact.",
+      "description": "Add a feature or section to the Spoken website: banner (one-line announcement bar like \"Closed Monday\"), about, menu (also services, pricing, classes), gallery, reviews, hours (opening hours table), map (Google Maps with directions), call (click-to-call button that dials the business), or contact (phone and email). Pass phone/email/address if the user says them.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "type": {
             "type": "string",
-            "description": "hero, announcement (banner), about, menu (services/pricing), gallery, testimonials (reviews), hours, or contact."
+            "description": "announcement (banner), about, menu (services/pricing), gallery, testimonials (reviews), hours, map (Google Maps), call (click-to-call), contact, or hero."
+          },
+          "phone": {
+            "type": "string",
+            "description": "Business phone number, if the user said it."
+          },
+          "email": {
+            "type": "string",
+            "description": "Business email, if the user said it."
+          },
+          "address": {
+            "type": "string",
+            "description": "Street address for the map, if the user said it."
           },
           "position": {
             "type": "string",
@@ -151,7 +163,7 @@
         "properties": {
           "section": {
             "type": "string",
-            "description": "Which section, as the user said it: header, banner, about, menu, services, prices, gallery, photos, reviews, hours, location, contact. Use \"that\" for the section just changed."
+            "description": "Which section, as the user said it: header, banner, about, menu, services, prices, gallery, photos, reviews, hours, map, call button, contact. Use \"that\" for the section just changed."
           }
         },
         "required": [
@@ -168,7 +180,7 @@
         "properties": {
           "section": {
             "type": "string",
-            "description": "Which section, as the user said it: header, banner, about, menu, services, prices, gallery, photos, reviews, hours, location, contact. Use \"that\" for the section just changed."
+            "description": "Which section, as the user said it: header, banner, about, menu, services, prices, gallery, photos, reviews, hours, map, call button, contact. Use \"that\" for the section just changed."
           },
           "heading": {
             "type": "string"
@@ -333,7 +345,7 @@
         "properties": {
           "section": {
             "type": "string",
-            "description": "Which section, as the user said it: header, banner, about, menu, services, prices, gallery, photos, reviews, hours, location, contact. Use \"that\" for the section just changed."
+            "description": "Which section, as the user said it: header, banner, about, menu, services, prices, gallery, photos, reviews, hours, map, call button, contact. Use \"that\" for the section just changed."
           },
           "position": {
             "type": "string",
