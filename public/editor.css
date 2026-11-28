@@ -154,3 +154,5 @@ body.live-only .frame{border-radius:0;max-width:none;box-shadow:none}
 .versions li.auto .v-open{opacity:.7}
 .versions .v-del{background:none;border:0;color:var(--mute);cursor:pointer;font-size:15px;padding:0 6px;opacity:0}
 .versions li:hover .v-del{opacity:1}.versions .v-del:hover{color:#e5484d}
+
+.panel h3.stale{color:#f5a524;text-transform:none;letter-spacing:0;font-size:12.5px}

@@ -47,6 +47,9 @@ function draw() {
   const pub = site?.published;
   $("pubCard").classList.toggle("hidden", !pub);
   if (pub) {
+    const stale = (site.version || 0) > (pub.version || 0);
+    $("pubState").textContent = stale ? "Live on the web · newer edits not published yet — say “publish it”" : "Live on the web";
+    $("pubState").classList.toggle("stale", stale);
     $("pubLink").href = pub.url;
     $("pubLink").textContent = pub.url.replace(/^https?:\/\//, "");
     if ($("qr").dataset.url !== pub.url && window.QRCode) {
@@ -89,9 +92,15 @@ function announce(change) {
   seenChange = change.at;
   if (first) return; // don't replay the last change on page load
   feed.unshift({ text: change.summary, at: new Date(change.at) });
+  drawFeed();
+  showToast(change.summary);
+  scrollToChange(change);
+}
+function drawFeed() {
   $("feed").innerHTML = feed.slice(0, 12).map((f, i) =>
     `<li class="${i === 0 ? "new" : ""}"><span class="ic">${i === 0 ? "●" : "○"}</span><span>${escapeHtml(f.text)}</span><time>${f.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time></li>`).join("");
-  showToast(change.summary);
+}
+function scrollToChange(change) {
   const el = change.sectionId && document.querySelector(`[data-section="${CSS.escape(change.sectionId)}"]`);
   if (el) {
     el.scrollIntoView({ behavior: "smooth", block: change.op === "create_site" ? "start" : "center" });
@@ -165,7 +174,7 @@ function animateChange(change, prev) {
 // Publish: confetti, then a big QR code for the room to scan.
 function celebrate() {
   const pub = site?.published;
-  if (!pub) return;
+  if (!pub || LIVE_ONLY) return;
   const box = document.createElement("div");
   box.className = "confetti";
   const colors = [getComputedStyle($("siteMount").firstElementChild || document.body).getPropertyValue("--accent") || "#8b7bff", "#8b7bff", "#ff7ab6", "#ffd166", "#3ddc97", "#4cc9f0"];
@@ -343,6 +352,7 @@ function connect() {
   es.onmessage = (e) => {
     const { site: next } = JSON.parse(e.data);
     const prev = site;
+    if (!next && prev && seenChange !== null) { feed.unshift({ text: "Started over: blank canvas", at: new Date() }); site = null; draw(); drawFeed(); showToast("Started over: blank canvas"); return; }
     const change = next?.lastChange;
     const isNew = !!change && seenChange !== null && change.at !== seenChange;
     const finish = () => { if (isNew) animateChange(change, prev); announce(change); };
