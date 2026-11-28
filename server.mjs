@@ -69,7 +69,11 @@ function runOp(op, args) {
 
 // Editing is only allowed from this computer (the editor and the VoiceOS tools run here).
 // Visitors on other devices can still view sites, check out and send messages.
-const isLocal = (req) => ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress) && !req.headers["x-forwarded-for"];
+// A public tunnel (cloudflared) also connects from 127.0.0.1, so a request only counts as the owner's if it
+// carries no proxy headers and was addressed to localhost itself.
+const isLocal = (req) => ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress)
+  && !["x-forwarded-for", "x-forwarded-host", "x-real-ip", "forwarded", "cf-connecting-ip", "cf-ray", "cf-visitor"].some((h) => req.headers[h])
+  && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host || "");
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
@@ -81,7 +85,9 @@ const server = http.createServer(async (req, res) => {
     if (!isLocal(req) && (p === "/" || (p.startsWith("/api/") && !PUBLIC_API[`${req.method} ${p}`])))
       return send(res, 403, p === "/" ? "The editor is only available on the owner's computer. Open the published site link instead." : { ok: false, message: "Only the owner's computer can do that." }, p === "/" ? "text/plain" : "application/json");
     if (p === "/api/events") {
-      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "access-control-allow-origin": "*" });
+      // no-transform + no buffering + an initial 2 KB comment so proxies (e.g. a Cloudflare tunnel) stream it immediately
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache, no-transform", "x-accel-buffering": "no", connection: "keep-alive", "access-control-allow-origin": "*" });
+      res.write(`:${" ".repeat(2048)}\n\n`);
       res.write(`event: version\ndata: ${JSON.stringify({ version: VERSION })}\n\n`);
       res.write(`data: ${JSON.stringify({ site: loadSite(), history: historyCounts() })}\n\n`);
       if (loadOptions()) res.write(`event: options\ndata: ${JSON.stringify({ options: publicOptions() })}\n\n`);

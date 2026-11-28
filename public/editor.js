@@ -371,6 +371,7 @@ function connect() {
   es.onerror = () => { $("dot").className = "dot off"; $("statusText").textContent = "Reconnecting…"; if (es.readyState === EventSource.CLOSED) reconnectSoon(); };
   es.addEventListener("ping", () => { lastBeat = Date.now(); });
   es.addEventListener("version", (e) => {
+    gotStream = true;
     const v = JSON.parse(e.data).version;
     if (window.__spokenVersion && window.__spokenVersion !== v) location.reload();
     window.__spokenVersion = v;
@@ -390,9 +391,32 @@ function connect() {
     showToast(`📨 New message from ${m.name}`);
   });
   es.addEventListener("uploads", (e) => drawUploads(JSON.parse(e.data).uploads));
-  es.onmessage = (e) => {
-    lastBeat = Date.now();
-    const { site: next, history } = JSON.parse(e.data);
+  es.onmessage = (e) => { gotStream = true; lastBeat = Date.now(); onUpdate(JSON.parse(e.data)); };
+}
+
+// If the live stream stays silent (some proxies, e.g. a free Cloudflare tunnel, hold it back),
+// check for changes every 2 seconds instead. Only kicks in when no update has arrived.
+let gotStream = false, polling = null, lastPolled = "";
+setTimeout(() => {
+  if (gotStream || polling) return;
+  const poll = async () => {
+    try {
+      const r = await fetch("/api/site", { cache: "no-store" }).then((x) => x.json());
+      const key = JSON.stringify(r.site);
+      if (key === lastPolled) return;
+      lastPolled = key;
+      lastBeat = Date.now();
+      $("dot").className = "dot on"; $("statusText").textContent = "Live · checking every 2 s";
+      onUpdate({ site: r.site });
+    } catch { /* offline for a moment */ }
+  };
+  poll();
+  polling = setInterval(poll, 2000);
+}, 2500);
+
+function onUpdate(data) {
+  {
+    const { site: next, history } = data;
     drawHistory(history);
     const prev = site;
     { const c = next?.lastChange; const sec = c && next.sections.find((x) => x.id === c.sectionId); if (sec) currentPage = sec.page || null; else if (c && c.page !== undefined) currentPage = c.page || null; }
@@ -403,7 +427,7 @@ function connect() {
     site = next;
     if (isNew && change.themeChange && document.startViewTransition) document.startViewTransition(draw).updateCallbackDone.then(finish);
     else { draw(); finish(); }
-  };
+  }
 }
 
 document.addEventListener("click", (e) => {
