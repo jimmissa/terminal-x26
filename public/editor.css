@@ -156,3 +156,20 @@ body.live-only .frame{border-radius:0;max-width:none;box-shadow:none}
 .versions li:hover .v-del{opacity:1}.versions .v-del:hover{color:#e5484d}
 
 .panel h3.stale{color:#f5a524;text-transform:none;letter-spacing:0;font-size:12.5px}
+/* Try options: side-by-side previews */
+.options{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;gap:16px;padding:22px;overflow:auto;background:rgba(11,11,16,.88);backdrop-filter:blur(8px);animation:optIn .3s ease-out}
+.options.hidden{display:none}
+@keyframes optIn{from{opacity:0}}
+.opt-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.opt-head h2{margin:0;font-size:22px;letter-spacing:-.02em}
+.opt-head p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.opt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.opt{display:flex;flex-direction:column;padding:0;text-align:left;color:var(--fg);background:var(--ink2);border:1px solid var(--line);border-radius:14px;overflow:hidden;transition:transform .2s,border-color .2s,box-shadow .2s;animation:optCard .45s cubic-bezier(.2,.8,.2,1) both}
+.opt:nth-child(2){animation-delay:.05s}.opt:nth-child(3){animation-delay:.1s}.opt:nth-child(4){animation-delay:.15s}.opt:nth-child(5){animation-delay:.2s}.opt:nth-child(6){animation-delay:.25s}.opt:nth-child(7){animation-delay:.3s}
+@keyframes optCard{from{opacity:0;transform:translateY(16px) scale(.98)}}
+.opt:hover,.opt:focus-visible{transform:translateY(-3px);border-color:var(--hi);box-shadow:0 18px 40px -18px rgba(139,123,255,.6);outline:none}
+.opt-top{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.opt-n{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff;background:linear-gradient(135deg,var(--hi),var(--hi2))}
+.opt-label{font-weight:600;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opt-mini{position:relative;display:block;aspect-ratio:16/10;overflow:hidden;background:#fff;pointer-events:none}
+.opt-scale{position:absolute;top:0;left:0;transform-origin:0 0}

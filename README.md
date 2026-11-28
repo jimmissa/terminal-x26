@@ -40,6 +40,10 @@ VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.t
 - `public/render.mjs` — site JSON → HTML; 7 themes (warm, fresh, bold, elegant, playful, minimal, ocean). Shared by the editor and published pages.
 - VoiceOS's own AI writes the copy and fills the tool arguments, so Spoken needs no LLM API key.
 
+## Try options side by side
+
+"Show me it in each theme", "try a few colours", "give me three headlines", "show me other photos for the top" (`spoken_show_options`) open side-by-side previews over the editor: themes, colour schemes, header headlines (VoiceOS writes them) or header photos. "The second one", "the elegant one" or a click applies it (`spoken_choose_option`); "keep what I have", Esc, or any other change closes them. Previews are full copies of the site with one change applied (`lib/options.mjs`); they live in `data/options.json`, outside undo history, so only the pick is one undo step.
+
 ## Test without VoiceOS
 
 ```sh

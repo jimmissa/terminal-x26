@@ -213,6 +213,22 @@ export const TOOLS = [
     inputSchema: { type: "object", properties: {} },
   },
   {
+    name: "spoken_show_options", op: "show_options", title: "Show options side by side",
+    description: "Show the owner several versions of the Spoken website side by side so they can compare before choosing: themes, colour schemes, header headlines, or header photos. Use for \"show me some options\", \"what would it look like in each theme?\", \"try a few colours\", \"give me three headlines\", \"show me other photos for the top\". Nothing changes until they pick one with spoken_choose_option. For colours and headlines, write 2-4 good options yourself.",
+    inputSchema: { type: "object", properties: {
+      kind: { type: "string", enum: ["theme", "colors", "headline", "photo"] },
+      options: { type: "array", description: "theme: theme names (omit to show all 7). colors: {accent, background?, label}. headline: {heading, subheading?}. photo: {query} per photo (omit and use query to get several of one subject).", items: { type: "object", properties: {
+        theme: { type: "string" }, accent: { type: "string", description: "Hex code" }, background: { type: "string", description: "Hex code" }, label: { type: "string", description: "Short name, e.g. Navy & gold" },
+        heading: { type: "string" }, subheading: { type: "string" }, query: { type: "string" } } } },
+      query: { type: "string", description: "photo: one subject to show several photos of, e.g. croissant." },
+    }, required: ["kind"] },
+  },
+  {
+    name: "spoken_choose_option", op: "choose_option", title: "Pick an option",
+    description: "Pick one of the options shown side by side on the Spoken website and apply it (\"the second one\", \"number 3\", \"the elegant one\", \"the last one\"), or close them and keep the site as it is (\"none\", \"keep what I have\").",
+    inputSchema: { type: "object", properties: { choice: { type: "string", description: "A number, ordinal, the option's name, or none." } }, required: ["choice"] },
+  },
+  {
     name: "spoken_undo", op: "undo", title: "Undo",
     description: "Undo the last change to the Spoken website.",
     inputSchema: { type: "object", properties: {} },

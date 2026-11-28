@@ -193,7 +193,35 @@ function celebrate() {
   setTimeout(() => $("celebrate").classList.add("show"), 700);
 }
 $("celebrate").addEventListener("click", () => $("celebrate").classList.remove("show"));
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("celebrate").classList.remove("show"); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  $("celebrate").classList.remove("show");
+  if (options) op("choose_option", { choice: "none" });
+});
+
+// ---- Try options: side-by-side previews of the site; click or say one to apply it ----
+let options = null;
+const PREVIEW_WIDTH = 1280;
+function previewSite(s) {
+  const copy = structuredClone(s);
+  copy.sections = copy.sections.slice(0, 3).map((x) => { delete x.video; return x; }); // the top of the page is enough to compare
+  return copy;
+}
+function fitPreviews() {
+  document.querySelectorAll(".opt-mini").forEach((m) => { m.firstElementChild.style.transform = `scale(${m.clientWidth / PREVIEW_WIDTH})`; });
+}
+function drawOptions() {
+  $("options").classList.toggle("hidden", !options);
+  if (!options) { $("optGrid").innerHTML = ""; return; }
+  $("optTitle").textContent = options.title;
+  $("optGrid").innerHTML = options.items.map((o) => `<button class="opt" type="button" data-n="${o.n}">
+    <span class="opt-top"><span class="opt-n">${o.n}</span><span class="opt-label">${escapeHtml(o.label)}</span></span>
+    <span class="opt-mini"><span class="opt-scale" style="width:${PREVIEW_WIDTH}px">${renderBody(previewSite(o.site))}</span></span></button>`).join("");
+  fitPreviews();
+}
+window.addEventListener("resize", () => options && fitPreviews());
+$("optGrid").addEventListener("click", (e) => { const b = e.target.closest(".opt"); if (b) op("choose_option", { choice: b.dataset.n }); });
+$("optClose").onclick = () => op("choose_option", { choice: "none" });
 
 let toastTimer;
 function showToast(text, isError = false) {
@@ -336,6 +364,7 @@ function connect() {
     window.__spokenVersion = v;
   });
   es.addEventListener("versions", (e) => drawVersions(JSON.parse(e.data).versions));
+  es.addEventListener("options", (e) => { options = JSON.parse(e.data).options; drawOptions(); });
   es.addEventListener("order", (e) => {
     const o = JSON.parse(e.data);
     orders.unshift(o);
