@@ -132,7 +132,25 @@ export const pageLabel = (slug) => String(slug || "").replace(/-/g, " ").replace
 export function sitePages(site) {
   const named = (site.pages || []).map((p) => ({ slug: p.slug, label: p.label || pageLabel(p.slug) }));
   for (const s of site.sections) if (s.page && !named.some((p) => p.slug === s.page)) named.push({ slug: s.page, label: pageLabel(s.page) });
-  return named;
+  return orderByMenu(site, named);
+}
+
+// ---- Menu order set by voice ("put Let's Talk at the far right"): site.navOrder is a list of menu labels ----
+export const menuKey = (label) => String(label || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+export function orderByMenu(site, items) {
+  const order = (site.navOrder || []).map(menuKey);
+  if (!order.length) return items;
+  const rank = (it, i) => { const k = order.indexOf(menuKey(it.label)); return k < 0 ? order.length + i : k; };
+  return items.map((it, i) => ({ it, r: rank(it, i) })).sort((a, b) => a.r - b.r).map((x) => x.it);
+}
+// Every entry the menu can show, in order (Home first): [{ label, href, page? }]
+export function menuItems(site) {
+  const seen = new Set();
+  const anchors = site.sections.filter((s) => s.type in NAV && !s.page)
+    .map((s) => ({ label: NAV[s.type] || (s.heading && s.heading.length <= 14 ? s.heading : "Menu"), href: `#${s.type}` }))
+    .filter((l) => !seen.has(l.label) && seen.add(l.label)).slice(0, 6);
+  const pages = (site._pages || sitePages(site)).map((p) => ({ label: p.label, href: `?page=${p.slug}`, page: p.slug }));
+  return orderByMenu(site, [{ label: "Home", href: "?page=", page: "" }, ...anchors, ...pages]);
 }
 // Where a button goes: "page:<slug>", "#<section type>", or a web address. Returns { href, page } for the current view.
 function linkTarget(site, link) {
@@ -283,11 +301,13 @@ export function renderBody(site, lang, page) {
 function renderBodyIn(site, lang) {
   const b = site.business;
   const seenNav = new Set();
-  const navLinks = (site._page ? `<a href="?page=" data-page="">Home</a>` : "") + site.sections.filter((s) => s.type in NAV)
-    .map((s) => ({ type: s.type, label: NAV[s.type] || (s.heading && s.heading.length <= 14 ? s.heading : "Menu") }))
-    .filter((l) => !seenNav.has(l.label) && seenNav.add(l.label)).slice(0, 6)
-    .map((l) => `<a href="#${l.type}">${esc(l.label)}</a>`).join("")
-    + (site._pages ? site._pages.filter((p) => p.slug !== site._page).map((p) => `<a href="?page=${esc(p.slug)}" data-page="${esc(p.slug)}">${esc(p.label)}</a>`).join("") : "");
+  // Home appears only when there are other pages; on another page, section links point back to the home page.
+  const navLinks = menuItems({ ...site, sections: site._all || site.sections })
+    .filter((m) => (m.page === "" ? !!site._page : m.page === undefined ? true : m.page !== site._page))
+    .filter((m) => m.page !== "" || site._pages)
+    .map((m) => m.page !== undefined
+      ? `<a href="${esc(m.href)}" data-page="${esc(m.page)}">${esc(m.label)}</a>`
+      : `<a href="${site._page ? `?page=${esc(m.href)}` : esc(m.href)}"${site._page ? ` data-page=""` : ""}>${esc(m.label)}</a>`).join("");
   const cta = site.sections.find((s) => s.type === "hero")?.button;
   const acc = site.accessibility || {};
   return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}${acc.text && acc.text !== "normal" ? ` text-${esc(acc.text)}` : ""}" style="${themeVars(site.theme, site.colors)}${Number(site.scale) && site.scale !== 1 ? `zoom:${Number(site.scale)};` : ""}"${lang ? ` lang="${esc(lang)}" dir="${isRtl(lang) ? "rtl" : "ltr"}"` : ""}>

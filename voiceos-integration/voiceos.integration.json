@@ -656,6 +656,31 @@
       }
     },
     {
+      "name": "spoken_order_menu",
+      "title": "Reorder the menu",
+      "description": "Change the order of the entries in the Spoken website's top menu bar (page links and section links, e.g. Home, Features, Contact, Let's Talk). Either move one entry (item + position: first/left, last/far right, before X, after X) or give the full order. Use for \"put Let's Talk at the far right of the menu\", \"move Contact before Features\", \"order the menu Home, Features, Contact, Let's Talk\".",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "item": {
+            "type": "string",
+            "description": "The menu entry to move, as shown (e.g. Let's Talk)."
+          },
+          "position": {
+            "type": "string",
+            "description": "first, last, before <entry>, after <entry>, or a number."
+          },
+          "order": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The full order, left to right."
+          }
+        }
+      }
+    },
+    {
       "name": "spoken_set_page",
       "title": "Move to its own page",
       "description": "Put a section of the Spoken website on its own separate page (the site gets page links in its top bar, and the published site gets a link per page), or move it back to the home page. Use for \"put the menu on a separate page\", \"make a separate page for the shop\", \"move our story to an About page\", \"bring the menu back to the main page\". Several sections can share a page by giving the same page name. To ADD a new section on its own page, use spoken_add_section with page. To create an empty page, use spoken_add_page.",
