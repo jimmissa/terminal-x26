@@ -117,6 +117,85 @@ function section(s, site) {
   }
 }
 
+// Visitor voice assistant: a mic button that answers visitors' questions out loud.
+function renderAssistant(site) {
+  return `<div class="ask" data-greeting="${esc(site.assistant.greeting || "")}">
+    <div class="ask-box" hidden>
+      <button class="ask-close" type="button" aria-label="Close">×</button>
+      <p class="ask-q"></p><p class="ask-a" aria-live="polite"></p>
+      <form class="ask-type"><input name="q" maxlength="300" placeholder="Or type a question" aria-label="Type a question"><button type="submit">Ask</button></form>
+    </div>
+    <button class="ask-btn" type="button" aria-label="Ask us a question by voice"><span class="ask-mic"></span><span class="ask-label">Ask us</span></button>
+  </div>`;
+}
+
+// Browser side of the assistant. Self-contained: published pages embed it with toString().
+export function wireAssistant(root, slug, apiBase = "") {
+  const box = root?.querySelector(".ask");
+  if (!box) return;
+  const btn = box.querySelector(".ask-btn"), panel = box.querySelector(".ask-box");
+  const qEl = box.querySelector(".ask-q"), aEl = box.querySelector(".ask-a"), label = box.querySelector(".ask-label");
+  const form = box.querySelector(".ask-type");
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const voiceOk = !!Rec && window.isSecureContext;
+  let rec = null, state = "idle";
+  const set = (s) => { state = s; box.dataset.state = s; label.textContent = { idle: "Ask us", listening: "Listening…", thinking: "Thinking…", answering: "Stop" }[s]; };
+  const open = () => { panel.hidden = false; };
+  const say = (text) => {
+    aEl.textContent = text;
+    if (!window.speechSynthesis) return set("idle");
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = document.documentElement.lang || "en";
+    u.onend = u.onerror = () => { if (state === "answering") set("idle"); };
+    set("answering");
+    speechSynthesis.speak(u);
+  };
+  const ask = async (question) => {
+    qEl.textContent = `“${question}”`;
+    aEl.textContent = "";
+    set("thinking");
+    const d = new Date();
+    try {
+      const r = await fetch(apiBase + "/api/ask", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, question, day: (d.getDay() + 6) % 7, minutes: d.getHours() * 60 + d.getMinutes() }) }).then((r) => r.json());
+      say(r.answer || "Sorry, something went wrong. Please try again.");
+    } catch { say("Sorry, I couldn't reach the shop just now. Please try again."); }
+  };
+  const listen = () => {
+    rec = new Rec();
+    rec.lang = navigator.language || "en-US";
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    let finalText = "";
+    rec.onresult = (e) => {
+      const r = [...e.results];
+      qEl.textContent = r.map((x) => x[0].transcript).join(" ");
+      finalText = r.filter((x) => x.isFinal).map((x) => x[0].transcript).join(" ").trim();
+    };
+    rec.onerror = (e) => {
+      set("idle");
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") aEl.textContent = "Microphone access is blocked. You can type your question instead.";
+      else if (e.error === "no-speech") aEl.textContent = "I didn't hear anything. Tap the mic and ask again.";
+    };
+    rec.onend = () => { rec = null; if (state === "listening") { if (finalText) ask(finalText); else set("idle"); } };
+    qEl.textContent = ""; aEl.textContent = box.dataset.greeting || "";
+    set("listening");
+    rec.start();
+  };
+  btn.addEventListener("click", () => {
+    open();
+    if (state === "listening") { rec?.stop(); return; }
+    if (state === "answering") { window.speechSynthesis?.cancel(); set("idle"); return; }
+    if (state === "thinking") return;
+    if (voiceOk) listen();
+    else { aEl.textContent = box.dataset.greeting || "Type your question below."; form.q.focus(); }
+  });
+  form.addEventListener("submit", (e) => { e.preventDefault(); const q = form.q.value.trim(); if (q && state !== "thinking") { form.q.value = ""; ask(q); } });
+  box.querySelector(".ask-close").addEventListener("click", () => { rec?.abort(); window.speechSynthesis?.cancel(); panel.hidden = true; set("idle"); });
+  if (!voiceOk) box.classList.add("no-voice");
+  set("idle");
+}
+
 export function renderBody(site) {
   const b = site.business;
   const navLinks = site.sections.filter((s) => s.type in NAV).map((s) => `<a href="#${s.type}">${esc(NAV[s.type] || (s.heading && s.heading.length <= 14 ? s.heading : "Menu"))}</a>`).join("");
@@ -124,6 +203,7 @@ export function renderBody(site) {
   return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}" style="${themeVars(site.theme, site.colors)}">
   <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${cta ? `<a class="btn small" href="#contact">${esc(cta)}</a>` : ""}</div></header>
   ${site.sections.map((s) => section(s, site)).join("\n")}
+  ${site.assistant?.enabled ? renderAssistant(site) : ""}
   ${site.sections.some((s) => s.type === "call") && b.phone ? `<a class="float-call" href="tel:${esc(b.phone.replace(/[^+\d]/g, ""))}">📞 Call now</a>` : ""}
   <footer class="foot"><div class="wrap foot-inner"><span class="logo">${esc(b.name)}</span>${b.address ? `<span>${esc(b.address)}</span>` : ""}<span>© ${new Date().getFullYear()} · Built by voice</span></div></footer>
 </div>`;
@@ -233,6 +313,26 @@ ${SHOP_CSS}
 .site .site-form .btn{grid-column:1/-1;border:0;cursor:pointer;font:inherit;font-weight:700;font-size:16px}
 .site .form-status{grid-column:1/-1;margin:0;font-size:14px;min-height:1em}
 .site .form-status.ok{color:#15803d}.site .form-status.bad{color:#b91c1c}
+/* ---- Visitor voice assistant ---- */
+.site .ask{position:sticky;bottom:20px;height:0;z-index:7;font-family:var(--bfont)}
+.site .ask-btn{position:absolute;left:20px;bottom:0;display:flex;align-items:center;gap:10px;border:0;cursor:pointer;font:inherit;font-weight:700;font-size:15px;background:var(--accent);color:var(--on-accent);padding:12px 20px 12px 14px;border-radius:999px;box-shadow:0 14px 30px -10px rgba(0,0,0,.45);animation:pop .4s cubic-bezier(.2,1.4,.4,1)}
+.site .ask-mic{width:26px;height:26px;border-radius:50%;background:var(--on-accent);position:relative;flex:none}
+.site .ask-mic::before{content:"";position:absolute;left:9px;top:5px;width:8px;height:12px;border-radius:5px;background:var(--accent)}
+.site .ask-mic::after{content:"";position:absolute;left:12px;top:17px;width:2px;height:4px;background:var(--accent)}
+.site .ask[data-state="listening"] .ask-mic{animation:askPulse 1.1s ease-in-out infinite}
+.site .ask[data-state="thinking"] .ask-mic{animation:askSpin 1s linear infinite;border:3px solid var(--on-accent);border-top-color:transparent;background:transparent}
+.site .ask[data-state="thinking"] .ask-mic::before,.site .ask[data-state="thinking"] .ask-mic::after{display:none}
+@keyframes askPulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--on-accent) 70%,transparent)}50%{box-shadow:0 0 0 9px transparent}}
+@keyframes askSpin{to{transform:rotate(360deg)}}
+.site .ask-box{position:absolute;left:20px;bottom:64px;width:min(340px,calc(100vw - 40px));background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:calc(var(--radius) * .6 + 8px);padding:18px 18px 14px;box-shadow:0 24px 50px -20px rgba(0,0,0,.45);animation:pop .3s cubic-bezier(.2,1.4,.4,1)}
+.site .ask-box[hidden]{display:none}
+.site .ask-q{color:var(--muted);font-size:14px;margin:0 22px 6px 0;min-height:1em}
+.site .ask-a{font-size:17px;line-height:1.45;margin:0 0 12px;min-height:1.4em}
+.site .ask-close{position:absolute;top:8px;right:10px;border:0;background:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1}
+.site .ask-type{display:flex;gap:8px}
+.site .ask-type input{flex:1;min-width:0;font:inherit;font-size:15px;color:var(--text);background:var(--bg);border:1.5px solid var(--line);border-radius:999px;padding:9px 14px;outline:none}
+.site .ask-type input:focus{border-color:var(--accent)}
+.site .ask-type button{border:0;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:700;border-radius:999px;padding:9px 16px;cursor:pointer}
 @media (max-width:760px){
  .site .about-grid,.site .hours-grid,.site .items,.site .map-grid,.site .form-wrap{grid-template-columns:1fr;gap:32px}
  .site .site-form{grid-template-columns:1fr}
@@ -313,5 +413,5 @@ export function renderDocument(site) {
 <title>${esc(b.name)}</title><meta name="description" content="${esc(b.tagline || `${b.type} in ${b.city}`)}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${FONTS_URL}">
 <style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site)}
-<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(site.published?.slug || "")} || location.pathname.split("/").pop(), "");</script></body></html>`;
+<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(site.published?.slug || "")} || location.pathname.split("/").pop(), "");(${wireAssistant.toString()})(document.querySelector(".site"), ${JSON.stringify(site.published?.slug || "")} || location.pathname.split("/").pop(), "");</script></body></html>`;
 }

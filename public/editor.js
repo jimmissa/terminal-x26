@@ -1,5 +1,5 @@
 // Live editor: listens for site changes from the server and redraws the preview instantly.
-import { renderBody, SITE_CSS, FONTS_URL, THEMES, activateAnimations, wireForms, wireShop } from "/render.mjs";
+import { renderBody, SITE_CSS, FONTS_URL, THEMES, activateAnimations, wireForms, wireShop, wireAssistant } from "/render.mjs";
 
 const $ = (id) => document.getElementById(id);
 const LIVE_ONLY = location.pathname === "/live";
@@ -39,6 +39,7 @@ function draw() {
   wireForms(root);
   if (root) {
     wireShop(root, site.published?.slug || slug(site.business.name));
+    wireAssistant(root, site.published?.slug || slug(site.business.name));
     // In the editor, open checkout in a new tab so the editor stays put.
     root.querySelector(".cart-bar")?.addEventListener("click", (e) => { const a = e.target.closest(".cart-go"); if (a) { e.preventDefault(); window.open(a.href, "_blank"); } });
   }
@@ -75,9 +76,10 @@ function suggestions() {
     [!has("hours"), "Add our opening hours"],
     [!has("testimonials"), "Add some customer reviews"],
     [!site.colors, "Make it navy with gold buttons"],
+    [!site.assistant?.enabled, "Let customers ask us questions by voice"],
     [!site.published, "Publish it"],
   ].filter(([c]) => c).map(([, t]) => t);
-  return { top: all.slice(0, 3), more: [...all.slice(3), "Save this version as Version A", "Go back to v1", "Any new orders?", "Do I have any new messages?", "Undo that", "Start over"] };
+  return { top: all.slice(0, 3), more: [...all.slice(3), "Save this version as Version A", "Go back to v1", "Any new orders?", "Do I have any new messages?", "What are customers asking?", "Undo that", "Start over"] };
 }
 
 const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -316,6 +318,15 @@ function drawInbox(fresh) {
 }
 fetch("/api/messages").then((r) => r.json()).then((r) => { messages = r.messages; drawInbox(false); });
 
+// ---- Visitor questions: what people asked the voice assistant, live ----
+let questions = [];
+function drawQuestions(fresh) {
+  $("questionsCard").classList.toggle("hidden", !questions.length);
+  $("questionsCount").textContent = questions.length;
+  $("questions").innerHTML = questions.slice(0, 6).map((q, i) => `<li class="${i === 0 && fresh ? "new" : ""}${q.answered ? "" : " unanswered"}"><div class="m-top"><strong>“${escapeHtml(q.question)}”</strong><time>${new Date(q.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time></div><p>${q.answered ? "" : "<span class=\"q-flag\">Couldn't answer</span> "}${escapeHtml(q.answer)}</p></li>`).join("");
+}
+fetch("/api/questions").then((r) => r.json()).then((r) => { questions = r.questions; drawQuestions(false); });
+
 function connect() {
   const es = new EventSource("/api/events");
   es.onopen = () => { $("dot").className = "dot on"; $("statusText").textContent = "Live · listening for VoiceOS"; };
@@ -337,6 +348,12 @@ function connect() {
     messages.unshift(m);
     drawInbox(true);
     showToast(`📨 New message from ${m.name}`);
+  });
+  es.addEventListener("question", (e) => {
+    const q = JSON.parse(e.data);
+    questions.unshift(q);
+    drawQuestions(true);
+    if (!LIVE_ONLY) showToast(`🎙 A visitor asked: “${q.question}”`);
   });
   es.addEventListener("uploads", (e) => drawUploads(JSON.parse(e.data).uploads));
   es.onmessage = (e) => {

@@ -75,6 +75,15 @@ async function callApp(op: string, args: Record<string, unknown>): Promise<Resul
       return { ok: true, message: list.length ? `${r.messages.length} message${r.messages.length === 1 ? "" : "s"}; newest from ${list[0].name}.` : "No messages yet.", site: { messages: list } };
     } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
   }
+  if (op === "questions") {
+    try {
+      const r = await fetch(`${APP_URL}/api/questions`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+      const all = r.questions || [];
+      const list = all.slice(0, Number(args.limit) || 5).map((q: any) => ({ question: q.question, answer: q.answer, answered: q.answered, at: q.at }));
+      const unanswered = all.filter((q: any) => !q.answered).length;
+      return { ok: true, message: all.length ? `${all.length} question${all.length === 1 ? "" : "s"} from visitors${unanswered ? `, ${unanswered} the assistant couldn't answer` : ""}; newest: “${list[0].question}”.` : "No visitor questions yet.", site: { questions: list } };
+    } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
+  }
   try {
     if (op === "show") {
       const r = await fetch(`${APP_URL}/api/site`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());

@@ -154,3 +154,5 @@ body.live-only .frame{border-radius:0;max-width:none;box-shadow:none}
 .versions li.auto .v-open{opacity:.7}
 .versions .v-del{background:none;border:0;color:var(--mute);cursor:pointer;font-size:15px;padding:0 6px;opacity:0}
 .versions li:hover .v-del{opacity:1}.versions .v-del:hover{color:#e5484d}
+.inbox li.unanswered{box-shadow:inset 3px 0 0 #ffb454}
+.inbox .q-flag{display:inline-block;font-size:11px;font-weight:700;color:#1b1206;background:#ffb454;border-radius:999px;padding:1px 7px;margin-right:4px}

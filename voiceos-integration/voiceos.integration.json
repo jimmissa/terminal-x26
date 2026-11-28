@@ -639,6 +639,38 @@
       }
     },
     {
+      "name": "spoken_set_assistant",
+      "title": "Visitor voice assistant",
+      "description": "Turn the visitor voice assistant on the Spoken website on or off. When on, the site shows an “Ask us” mic button: visitors ask questions out loud (\"are you open Sunday?\", \"how much is a croissant?\", \"where are you?\") and the site answers by voice from the site's own hours, prices, products, address and contact details. Use for \"let customers ask questions by voice\", \"add a voice assistant for visitors\", \"let people talk to my site\", \"turn off the assistant\".",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "true to turn it on (default), false to turn it off."
+          },
+          "greeting": {
+            "type": "string",
+            "description": "Optional short greeting the assistant shows when a visitor taps it, in the business's voice."
+          }
+        }
+      }
+    },
+    {
+      "name": "spoken_read_questions",
+      "title": "Read visitor questions",
+      "description": "Read the questions visitors asked the Spoken website's voice assistant, newest first, with the answer each got and whether the assistant could answer it. Use for \"what are customers asking?\", \"what did people ask the site?\", \"anything the assistant couldn't answer?\". Unanswered questions are good hints for what to add to the site.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "How many to read, default 5."
+          }
+        }
+      }
+    },
+    {
       "name": "spoken_update_business",
       "title": "Update business details",
       "description": "Update the business details on the Spoken website: name, tagline, phone, email, street address or city.",

@@ -4,7 +4,8 @@ import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage, saveVersion, loadVersion, deleteVersion, versionSummaries, deleteUpload } from "./lib/store.mjs";
+import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage, saveVersion, loadVersion, deleteVersion, versionSummaries, deleteUpload, listQuestions, addQuestion } from "./lib/store.mjs";
+import { answerQuestion } from "./lib/assistant.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
 import { renderDocument, THEMES, themeVars, SITE_CSS, FONTS_URL } from "./public/render.mjs";
 import { renderCheckout, renderOrderPage } from "./public/shop.mjs";
@@ -42,6 +43,17 @@ function broadcast() {
 let timer;
 fs.watch(DATA, (_e, file) => { if (file === "site.json") { clearTimeout(timer); timer = setTimeout(broadcast, 30); } });
 setInterval(() => { for (const res of clients) res.write(": ping\n\n"); }, 15000);
+
+// Each answer may call Claude, so limit how fast one visitor can ask: 20 questions a minute per address.
+const asks = new Map();
+function tooMany(ip) {
+  const now = Date.now();
+  const recent = (asks.get(ip) || []).filter((t) => now - t < 60000);
+  recent.push(now);
+  asks.set(ip, recent);
+  if (asks.size > 5000) asks.clear();
+  return recent.length > 20;
+}
 
 const send = (res, code, body, type = "application/json") => {
   res.writeHead(code, { "content-type": type, "access-control-allow-origin": "*", "cache-control": "no-store" });
@@ -176,6 +188,24 @@ const server = http.createServer(async (req, res) => {
       const slug = slugify(order.site);
       const site = siteForSlug(slug) || loadSite();
       return send(res, 200, renderOrderPage(site, order, pageOpts(site, slug)), TYPES[".html"]);
+    }
+    // ---- Visitor voice assistant: a visitor asks a question, the site answers from its own data ----
+    if (p === "/api/questions" && req.method === "GET") return send(res, 200, { questions: listQuestions().slice().reverse() });
+    if (p === "/api/ask" && req.method === "POST") {
+      // Behind a tunnel every visitor arrives from the tunnel's address, so prefer the forwarded one.
+      const ip = String(req.headers["cf-connecting-ip"] || req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+      if (tooMany(ip)) return send(res, 429, { ok: false, answer: "You're asking a lot at once. Give me a moment and try again." });
+      const body = await readBody(req);
+      const site = siteForSlug(String(body.slug || "")) || loadSite();
+      if (!site || !site.assistant?.enabled) return send(res, 200, { ok: false, answer: "Questions aren't turned on for this site." });
+      const question = String(body.question || "").trim().slice(0, 300);
+      if (!question) return send(res, 200, { ok: false, answer: "Sorry, I didn't catch that. Could you ask again?" });
+      const day = Number(body.day), minutes = Number(body.minutes);
+      const clock = Number.isInteger(day) && day >= 0 && day < 7 && Number.isFinite(minutes) && minutes >= 0 && minutes < 1440 ? { day, minutes } : undefined;
+      const r = await answerQuestion(site, question, clock);
+      const q = addQuestion({ site: site.business.name, question, ...r });
+      for (const c of clients) c.write(`event: question\ndata: ${JSON.stringify(q)}\n\n`);
+      return send(res, 200, { ok: true, answer: r.answer, answered: r.answered });
     }
     if (p === "/api/orders" && req.method === "GET") return send(res, 200, { orders: listOrders().slice().reverse() });
     if (p === "/api/orders" && req.method === "POST") {
