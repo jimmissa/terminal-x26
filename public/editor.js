@@ -1,5 +1,5 @@
 // Live editor: listens for site changes from the server and redraws the preview instantly.
-import { renderBody, SITE_CSS, FONTS_URL, THEMES, activateAnimations, wireForms, wireShop } from "/render.mjs";
+import { renderBody, SITE_CSS, FONTS_URL, THEMES, activateAnimations, wireForms, wireShop, wireA11y } from "/render.mjs";
 
 const $ = (id) => document.getElementById(id);
 const LIVE_ONLY = location.pathname === "/live";
@@ -28,7 +28,7 @@ const revealed = new Set(); // sections already revealed, so redraws don't repla
 function draw() {
   $("empty").style.display = site ? "none" : "";
   stopEffects();
-  $("siteMount").innerHTML = site ? renderBody(site) : "";
+  $("siteMount").innerHTML = site ? renderBody(site, new URLSearchParams(location.search).get("lang")) : "";
   const root = $("siteMount").firstElementChild;
   if (root) root.classList.toggle("narrow", device === "phone");
   stopEffects = activateAnimations(root, $("viewport"), revealed);
@@ -37,6 +37,7 @@ function draw() {
   $("tips").innerHTML = top.map((t) => `<div class="tip">“${t}”</div>`).join("");
   $("moreTips").innerHTML = more.map((t) => `<div class="tip">“${t}”</div>`).join("");
   wireForms(root);
+  wireA11y(root);
   if (root) {
     wireShop(root, site.published?.slug || slug(site.business.name));
     // In the editor, open checkout in a new tab so the editor stays put.
@@ -142,7 +143,7 @@ function animateChange(change, prev) {
       if (before?.text !== now.text) typewrite(el.querySelector(".s-announcement p"));
       if (before?.button !== now.button) el.querySelectorAll(".btn").forEach((b) => b.classList.add("pop"));
       break;
-    case "set_items": case "edit_item":
+    case "set_items": case "edit_item": case "adjust_prices":
       if (el) el.classList.add("enter-items");
       break;
     case "set_image":
@@ -235,7 +236,7 @@ const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "
 
 // ---- Your photos: upload, drag onto sections ----
 const PHOTO_SECTIONS = ["hero", "about", "gallery"];
-async function loadUploads() { drawUploads((await fetch("/api/uploads").then((r) => r.json())).uploads); }
+async function loadUploads() { try { drawUploads((await fetch("/api/uploads").then((r) => r.json())).uploads || []); } catch { /* not the owner's computer */ } }
 function drawUploads(list) {
   $("photos").innerHTML = list.slice().reverse().map((u) => u.kind === "video"
     ? `<div class="thumb vthumb" draggable="true" data-id="${u.id}" data-video="${u.url}" data-poster="${u.poster || ""}" title="${escapeHtml(u.name)}">${u.poster ? `<img src="${u.poster}" draggable="false">` : ""}<span>▶</span><button class="del" type="button" title="Remove ${escapeHtml(u.name)}" aria-label="Remove">×</button></div>`
@@ -320,7 +321,7 @@ function drawVersions(list) {
     <button class="v-del" data-v="${v.id}" title="Delete this version" aria-label="Delete">×</button></li>`).join("")
     : `<li class="muted small">Say “save this version as Airplane website”.</li>`;
 }
-fetch("/api/versions").then((r) => r.json()).then((r) => drawVersions(r.versions));
+fetch("/api/versions").then((r) => r.json()).then((r) => drawVersions(r.versions || [])).catch(() => {});
 $("versions").addEventListener("click", (e) => {
   const open = e.target.closest(".v-open"), del = e.target.closest(".v-del");
   if (open) op("load_version", { version: open.dataset.v });

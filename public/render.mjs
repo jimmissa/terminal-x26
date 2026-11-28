@@ -11,8 +11,8 @@ export const THEMES = {
   warm:    { label: "Warm",    bg: "#fbf5ee", surface: "#ffffff", text: "#2b211c", muted: "#7a6a5f", accent: "#c2410c", onAccent: "#fff", soft: "#f6e3d3", line: "#ead9c9", hfont: "'Fraunces', Georgia, serif", bfont: "'Inter', system-ui, sans-serif", hweight: 600, radius: "20px", transform: "none", spacing: "-0.02em", overlay: "linear-gradient(180deg, rgba(43,25,15,.25), rgba(43,25,15,.72))" },
   fresh:   { label: "Fresh",   bg: "#f3f7f1", surface: "#ffffff", text: "#1c2b21", muted: "#5d7064", accent: "#2f7d4f", onAccent: "#fff", soft: "#dcebdf", line: "#d3e2d6", hfont: "'DM Serif Display', Georgia, serif", bfont: "'DM Sans', system-ui, sans-serif", hweight: 400, radius: "16px", transform: "none", spacing: "-0.01em", overlay: "linear-gradient(180deg, rgba(16,40,26,.2), rgba(16,40,26,.7))" },
   bold:    { label: "Bold",    bg: "#0d0e12", surface: "#17191f", text: "#f4f4f5", muted: "#a1a1aa", accent: "#facc15", onAccent: "#111", soft: "#1f2128", line: "#2a2d36", hfont: "'Space Grotesk', system-ui, sans-serif", bfont: "'Space Grotesk', system-ui, sans-serif", hweight: 700, radius: "6px", transform: "uppercase", spacing: "-0.03em", overlay: "linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.85))" },
-  elegant: { label: "Elegant", bg: "#faf8f4", surface: "#ffffff", text: "#141414", muted: "#6b6559", accent: "#9c7c3c", onAccent: "#fff", soft: "#f1ebdf", line: "#e5dccb", hfont: "'Playfair Display', Georgia, serif", bfont: "'Lato', system-ui, sans-serif", hweight: 400, radius: "0px", transform: "none", spacing: "0", overlay: "linear-gradient(180deg, rgba(10,10,10,.3), rgba(10,10,10,.75))" },
-  playful: { label: "Playful", bg: "#fff6fa", surface: "#ffffff", text: "#3a2340", muted: "#86698b", accent: "#e8459a", onAccent: "#fff", soft: "#fde0ef", line: "#f6cfe2", hfont: "'Fredoka', system-ui, sans-serif", bfont: "'Nunito', system-ui, sans-serif", hweight: 600, radius: "28px", transform: "none", spacing: "-0.01em", overlay: "linear-gradient(180deg, rgba(90,20,70,.2), rgba(90,20,70,.7))" },
+  elegant: { label: "Elegant", bg: "#faf8f4", surface: "#ffffff", text: "#141414", muted: "#6b6559", accent: "#8b6e35", onAccent: "#fff", soft: "#f1ebdf", line: "#e5dccb", hfont: "'Playfair Display', Georgia, serif", bfont: "'Lato', system-ui, sans-serif", hweight: 400, radius: "0px", transform: "none", spacing: "0", overlay: "linear-gradient(180deg, rgba(10,10,10,.3), rgba(10,10,10,.75))" },
+  playful: { label: "Playful", bg: "#fff6fa", surface: "#ffffff", text: "#3a2340", muted: "#86698b", accent: "#c53b83", onAccent: "#fff", soft: "#fde0ef", line: "#f6cfe2", hfont: "'Fredoka', system-ui, sans-serif", bfont: "'Nunito', system-ui, sans-serif", hweight: 600, radius: "28px", transform: "none", spacing: "-0.01em", overlay: "linear-gradient(180deg, rgba(90,20,70,.2), rgba(90,20,70,.7))" },
   minimal: { label: "Minimal", bg: "#ffffff", surface: "#f7f7f8", text: "#111827", muted: "#6b7280", accent: "#111827", onAccent: "#fff", soft: "#f3f4f6", line: "#e5e7eb", hfont: "'Inter', system-ui, sans-serif", bfont: "'Inter', system-ui, sans-serif", hweight: 800, radius: "12px", transform: "none", spacing: "-0.04em", overlay: "linear-gradient(180deg, rgba(0,0,0,.2), rgba(0,0,0,.7))" },
   ocean:   { label: "Ocean",   bg: "#f2f7fb", surface: "#ffffff", text: "#0f2437", muted: "#557086", accent: "#0e7490", onAccent: "#fff", soft: "#dbeef5", line: "#d3e3ec", hfont: "'Manrope', system-ui, sans-serif", bfont: "'Manrope', system-ui, sans-serif", hweight: 800, radius: "18px", transform: "none", spacing: "-0.03em", overlay: "linear-gradient(180deg, rgba(8,30,48,.25), rgba(8,30,48,.75))" },
 };
@@ -60,10 +60,10 @@ function section(s, site) {
         ${s.subheading ? `<p class="lead">${esc(s.subheading)}</p>` : ""}
         ${s.button && ctaHref(site) ? `<a class="btn" href="${ctaHref(site)}">${esc(s.button)}</a>` : ""}
       </div></section>`;
-    case "announcement": return `<section ${attrs}><div class="wrap"><p>✦&nbsp; ${esc(s.text)} &nbsp;✦</p></div></section>`;
+    case "announcement": return `<section ${attrs}><div class="wrap"><p><span class="spark" aria-hidden="true">✦</span>${esc(s.text)}<span class="spark" aria-hidden="true">✦</span></p></div></section>`;
     case "about": return `<section ${attrs}><div class="wrap about-grid">
       <div class="about-text"><p class="eyebrow">About</p><h2>${esc(s.heading)}</h2><div class="body">${paras(s.body)}</div></div>
-      ${s.image ? `<div class="about-img"><img src="${photo(s.image, 1000)}" alt=""></div>` : ""}
+      ${s.image ? `<div class="about-img"><img src="${photo(s.image, 1000)}" alt="${esc(site.altText?.[s.image] || "")}"></div>` : ""}
       </div></section>`;
     case "menu": return `<section ${attrs}><div class="wrap">
       <div class="head"><h2>${esc(s.heading)}</h2>${s.subheading ? `<p class="sub">${esc(s.subheading)}</p>` : ""}</div>
@@ -71,7 +71,7 @@ function section(s, site) {
       </div></section>`;
     case "gallery": return `<section ${attrs}><div class="wrap">
       <div class="head"><h2>${esc(s.heading)}</h2></div>
-      <div class="gal">${(s.images || []).slice(0, 6).map((id, k) => `<div class="g g${k}" style="--i:${k}"><img src="${photo(id, 900)}" alt="" loading="lazy"></div>`).join("")}</div>
+      <div class="gal n${Math.min((s.images || []).length, 6)}">${(s.images || []).slice(0, 6).map((id, k) => `<div class="g g${k}" style="--i:${k}"><img src="${photo(id, 900)}" alt="${esc(site.altText?.[id] || "")}" loading="lazy"></div>`).join("")}</div>
       </div></section>`;
     case "testimonials": return `<section ${attrs}><div class="wrap">
       <div class="head"><h2>${esc(s.heading)}</h2></div>
@@ -144,7 +144,101 @@ function textStyleCss(scope, ts) {
   return css ? `${links}<style>${css}</style>` : "";
 }
 
-export function renderBody(site) {
+// A banner with an end date hides itself once that date has passed ("2-for-1 until Sunday").
+// A plain date (2026-11-30) lasts through the end of that day, local time.
+export function bannerExpired(s, now = new Date()) {
+  if (s.type !== "announcement" || !s.until) return false;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s.until)) return now.toLocaleDateString("en-CA") > s.until;
+  return now.getTime() > Date.parse(s.until);
+}
+
+// ---- Other languages ("add a Punjabi version") ----
+// The owner's text has keys (sectionId.field, sectionId.items.2.name, product.<id>.name, business.tagline).
+// Fixed labels on the page ("Monday", "Get directions →", form placeholders) use the key "ui:<English text>".
+// VoiceOS's AI writes the translations; they are stored in site.translations[code].texts.
+const RTL = ["ar", "he", "fa", "ur", "ps", "yi", "ckb", "sd", "ug", "dv"];
+export const isRtl = (code) => RTL.includes(String(code || "").toLowerCase().split("-")[0]);
+const TEXT_FIELDS = ["heading", "subheading", "body", "button", "text"];
+
+export function contentTexts(site) {
+  const out = [];
+  const add = (key, v) => { if (typeof v === "string" && /\p{L}/u.test(v) && v.trim() !== site.business.name) out.push({ key, text: v }); };
+  add("business.type", site.business.type);
+  add("business.tagline", site.business.tagline);
+  for (const s of site.sections) {
+    for (const f of TEXT_FIELDS) add(`${s.id}.${f}`, s[f]);
+    (s.items || []).forEach((it, i) => { add(`${s.id}.items.${i}.name`, it.name); add(`${s.id}.items.${i}.description`, it.description); add(`${s.id}.items.${i}.quote`, it.quote); });
+    for (const p of s.products || []) { add(`product.${p.id}.name`, p.name); add(`product.${p.id}.description`, p.description); }
+  }
+  return out;
+}
+
+export function translateSite(site, texts) {
+  const t = structuredClone(site);
+  const get = (key, v) => (texts[key] !== undefined && texts[key] !== "" ? texts[key] : v);
+  t.business.type = get("business.type", t.business.type);
+  t.business.tagline = get("business.tagline", t.business.tagline);
+  for (const s of t.sections) {
+    for (const f of TEXT_FIELDS) if (typeof s[f] === "string") s[f] = get(`${s.id}.${f}`, s[f]);
+    (s.items || []).forEach((it, i) => { for (const f of ["name", "description", "quote"]) if (it[f]) it[f] = get(`${s.id}.items.${i}.${f}`, it[f]); });
+    for (const p of s.products || []) { p.name = get(`product.${p.id}.name`, p.name); p.description = get(`product.${p.id}.description`, p.description); }
+  }
+  return t;
+}
+
+const unesc = (s) => String(s).replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " " }[e]));
+// Fixed labels the page shows in English: every text node and placeholder that isn't the owner's own content.
+export function uiTexts(site) {
+  const plain = { ...site, translations: null };
+  const html = renderBody(plain).replace(/<(style|script|svg)[\s\S]*?<\/\1>/g, "");
+  const b = site.business;
+  const own = new Set(contentTexts(site).map((x) => x.text.trim()));
+  const keep = [b.name, b.city, b.address, b.phone, b.email, ...site.sections.flatMap((s) => (s.items || []).map((i) => i.author))].filter((x) => x && String(x).length > 2);
+  const found = new Set();
+  for (const m of html.matchAll(/>([^<>]+)<|placeholder="([^"]+)"/g)) {
+    const t = unesc(m[1] ?? m[2]).replace(/\s+/g, " ").trim();
+    if (!/\p{L}{2}/u.test(t) || own.has(t) || own.has(t.replace(/^[“"']|[”"']$/g, "")) || /@/.test(t) || keep.some((k) => t.includes(k))) continue;
+    if (/\d/.test(t) && !/\p{L}{3}/u.test(t.replace(/\b(am|pm)\b/gi, ""))) continue; // prices, times, phone numbers
+    found.add(t);
+  }
+  return [...found];
+}
+
+// Everything a language still needs: [{ key, text }] in English. With code, only what isn't translated yet.
+export function textsToTranslate(site, code) {
+  const have = (code && site.translations?.[code]?.texts) || {};
+  return [...contentTexts(site), ...uiTexts(site).map((t) => ({ key: `ui:${t}`, text: t }))].filter((x) => !have[x.key]);
+}
+
+function translateUi(html, texts) {
+  const swap = (t) => { const k = `ui:${unesc(t).replace(/\s+/g, " ").trim()}`; return texts[k] ? esc(texts[k]) : null; };
+  return html
+    .replace(/(<(?:style|script|svg)[\s\S]*?<\/(?:style|script|svg)>)|>([^<>]+)</g, (m, skip, t) => { if (skip) return m; const r = swap(t); return r ? `>${t.match(/^\s*/)[0]}${r}${t.match(/\s*$/)[0]}<` : m; })
+    .replace(/placeholder="([^"]+)"/g, (m, t) => { const r = swap(t); return r ? `placeholder="${r}"` : m; });
+}
+
+function languageSwitch(site, lang) {
+  const tr = site.translations || {};
+  const codes = Object.keys(tr);
+  if (!codes.length) return "";
+  const cur = lang && tr[lang] ? lang : "en";
+  const link = (code, label) => `<a href="?lang=${esc(code)}" lang="${esc(code)}" hreflang="${esc(code)}"${code === cur ? ` aria-current="true"` : ""}>${esc(label)}</a>`;
+  return `<div class="langs" role="navigation" aria-label="Language">${link("en", "English")}${codes.map((c) => link(c, tr[c].label || tr[c].name || c)).join("")}</div>`;
+}
+
+export function renderBody(site, lang) {
+  const tr = lang && lang !== "en" ? site.translations?.[lang] : null;
+  if (tr) {
+    const texts = { ...(tr.texts || {}) };
+    // Labels copied from the owner's text (a heading reused in the menu bar) get the same translation.
+    for (const x of contentTexts(site)) if (texts[x.key] && !texts[`ui:${x.text.trim()}`]) texts[`ui:${x.text.trim()}`] = texts[x.key];
+    const html = renderBodyIn(translateSite(site, texts), lang);
+    return translateUi(html, texts);
+  }
+  return renderBodyIn(site, null);
+}
+
+function renderBodyIn(site, lang) {
   const b = site.business;
   const seenNav = new Set();
   const navLinks = site.sections.filter((s) => s.type in NAV)
@@ -152,11 +246,14 @@ export function renderBody(site) {
     .filter((l) => !seenNav.has(l.label) && seenNav.add(l.label)).slice(0, 6)
     .map((l) => `<a href="#${l.type}">${esc(l.label)}</a>`).join("");
   const cta = site.sections.find((s) => s.type === "hero")?.button;
-  return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}" style="${themeVars(site.theme, site.colors)}${Number(site.scale) && site.scale !== 1 ? `zoom:${Number(site.scale)};` : ""}">
-  <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${cta && ctaHref(site) ? `<a class="btn small" href="${ctaHref(site)}">${esc(cta)}</a>` : ""}</div></header>
+  const acc = site.accessibility || {};
+  return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}${acc.text && acc.text !== "normal" ? ` text-${esc(acc.text)}` : ""}" style="${themeVars(site.theme, site.colors)}${Number(site.scale) && site.scale !== 1 ? `zoom:${Number(site.scale)};` : ""}"${lang ? ` lang="${esc(lang)}" dir="${isRtl(lang) ? "rtl" : "ltr"}"` : ""}>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav aria-label="Sections">${navLinks}</nav>${languageSwitch(site, lang)}${cta && ctaHref(site) ? `<a class="btn small" href="${ctaHref(site)}">${esc(cta)}</a>` : ""}</div></header>
   ${textStyleCss(".site", site.textStyle)}
-  ${site.sections.map((s) => textStyleCss(`.site [data-section="${esc(s.id)}"]`, s.textStyle) + section(s, site)).join("\n")}
+  <main id="main" tabindex="-1">${site.sections.filter((s) => !bannerExpired(s)).map((s) => textStyleCss(`.site [data-section="${esc(s.id)}"]`, s.textStyle) + section(s, site)).join("\n")}</main>
   ${site.sections.some((s) => s.type === "call") && b.phone ? `<a class="float-call" href="tel:${esc(b.phone.replace(/[^+\d]/g, ""))}">📞 Call now</a>` : ""}
+  ${acc.toolbar ? `<div class="a11y"><div class="a11y-panel" id="a11y-panel" hidden><p>Make this page easier to read</p><button type="button" data-a11y="large" aria-pressed="false">Bigger text</button><button type="button" data-a11y="contrast" aria-pressed="false">High contrast</button><button type="button" data-a11y="still" aria-pressed="false">Less motion</button></div><button type="button" class="a11y-btn" aria-expanded="false" aria-controls="a11y-panel" aria-label="Accessibility options"><span aria-hidden="true">Aa</span></button></div>` : ""}
   <footer class="foot"><div class="wrap foot-inner"><span class="logo">${esc(b.name)}</span>${b.address ? `<span>${esc(b.address)}</span>` : ""}<span>© ${new Date().getFullYear()} · Built by voice</span></div></footer>
 </div>`;
 }
@@ -197,6 +294,13 @@ export const SITE_CSS = `
 .site .s.scaled>.wrap,.site .s-hero.scaled .hero-inner{zoom:var(--k)}
 .site .s.scaled:not(.s-hero):not(.s-announcement){padding-top:calc(88px * var(--k));padding-bottom:calc(88px * var(--k))}
 .site .s-hero.scaled{min-height:calc(clamp(460px,72vh,760px) * var(--k))}
+.site .nav nav a,.site .nav .logo,.site .nav .btn{white-space:nowrap}
+/* With a language switch, the small header button gives way so the bar stays on one line (the header photo has the same button) */
+@media (max-width:1320px){.site .nav-inner:has(.langs) .btn.small{display:none}}
+.site.narrow .nav-inner:has(.langs) .btn.small{display:none}
+.site .langs{flex:none;display:flex;gap:2px;font-size:14px;background:var(--soft);border-radius:999px;padding:3px}
+.site .langs a{padding:6px 11px;border-radius:999px;color:var(--muted);text-decoration:none;white-space:nowrap}
+.site .langs a[aria-current]{background:var(--surface);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .site .s-hero{min-height:clamp(460px,72vh,760px);display:flex;align-items:flex-end;padding:0;color:#fff;overflow:hidden}
 .site .hero-bg{position:absolute;inset:0;background-size:cover;background-position:center;transform:scale(1.03);transition:background-image .6s}
 .site .hero-overlay{position:absolute;inset:0;background:var(--overlay)}
@@ -205,7 +309,8 @@ export const SITE_CSS = `
 .site .s-hero h1{font-size:clamp(44px,7vw,92px);max-width:900px;color:#fff}
 .site .s-hero .lead{font-size:clamp(18px,2vw,22px);max-width:620px;opacity:.92;margin:20px 0 32px}
 .site .s-announcement{background:var(--accent);color:var(--on-accent);padding:14px 0;text-align:center;font-weight:600;letter-spacing:.02em}
-.site .s-announcement p{margin:0}
+.site .s-announcement p{margin:0;text-wrap:balance}
+.site .s-announcement .spark{margin:0 .6em}
 .site .about-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:64px;align-items:center}
 .site .about-text .body{font-size:18px;color:var(--muted)}
 .site .about-img{aspect-ratio:4/5;border-radius:var(--radius);overflow:hidden;box-shadow:24px 24px 0 var(--soft)}
@@ -219,6 +324,12 @@ export const SITE_CSS = `
 .site .gal{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:220px;gap:14px}
 .site .g{border-radius:var(--radius);overflow:hidden}
 .site .g0{grid-row:span 2}
+/* Fill the grid whatever the photo count: 1 big, 2 side by side, 3-5 with a tall first photo, 6 as two rows of three */
+.site .gal.n1{grid-template-columns:1fr;grid-auto-rows:440px}.site .gal.n1 .g0{grid-row:auto}
+.site .gal.n2{grid-template-columns:1fr 1fr;grid-auto-rows:340px}.site .gal.n2 .g0{grid-row:auto}
+.site .gal.n3{grid-template-columns:2fr 1fr}
+.site .gal.n4 .g3{grid-column:span 2}
+.site .gal.n6 .g0{grid-row:auto}
 .site .gal:has(> .g:only-child){grid-template-columns:minmax(0,720px);justify-content:center;grid-auto-rows:420px}
 .site .gal:has(> .g:only-child) .g0{grid-row:auto}
 .site .gal:has(> .g:nth-child(2):last-child){grid-template-columns:1fr 1fr;grid-auto-rows:340px}
@@ -292,6 +403,11 @@ ${SHOP_CSS}
  .site .gal{grid-template-columns:1fr 1fr;grid-auto-rows:160px}
  .site .s:not(.s-hero):not(.s-announcement):not(.s-call):not(.s-scene){padding:64px 0}
  .site .s-call{padding:40px 0}
+ .site .gal.n1{grid-template-columns:1fr;grid-auto-rows:260px}
+ .site .gal.n2 .g0,.site .gal.n4 .g0,.site .gal.n6 .g0{grid-row:auto}
+ .site .gal.n4 .g3{grid-column:auto}
+ .site .s-announcement{padding:10px 0;font-size:14px}
+ .site .s-announcement .spark{display:none}
 }
 .site.narrow .map-grid,.site.narrow .form-wrap,.site.narrow .site-form{grid-template-columns:1fr}
 /* ---- Site effects, chosen by voice: none / subtle / lively ---- */
@@ -310,7 +426,8 @@ ${SHOP_CSS}
 @keyframes heroUp{from{opacity:0;transform:translateY(30px)}}
 .site.anim-lively .s-announcement{overflow:hidden;white-space:nowrap}
 .site.anim-lively .s-announcement .wrap{max-width:none;padding:0}
-.site.anim-lively .s-announcement p{display:inline-block;padding-left:100%;animation:ticker 14s linear infinite}
+.site.anim-lively .s-announcement p{display:inline-block;padding-left:100%;animation:ticker 14s linear infinite;text-wrap:nowrap}
+.site.anim-lively .s-announcement .spark{display:inline}
 @keyframes ticker{to{transform:translateX(-100%)}}
 .site.anim-lively .g img{transition:transform .8s}.site.anim-lively .g:hover img{transform:scale(1.1) rotate(.5deg)}
 .site.narrow .about-grid,.site.narrow .hours-grid,.site.narrow .items{grid-template-columns:1fr;gap:32px}
@@ -319,7 +436,42 @@ ${SHOP_CSS}
 .site.narrow .gal{grid-template-columns:1fr 1fr;grid-auto-rows:160px}
 .site.narrow .s:not(.s-hero):not(.s-announcement):not(.s-call):not(.s-scene){padding:56px 0}
 .site.narrow .s-call{padding:40px 0}
+.site.narrow .gal.n1{grid-template-columns:1fr;grid-auto-rows:260px}
+.site.narrow .gal.n2 .g0,.site.narrow .gal.n4 .g0,.site.narrow .gal.n6 .g0{grid-row:auto}
+.site.narrow .gal.n4 .g3{grid-column:auto}
+.site.narrow .s-announcement{padding:10px 0;font-size:14px}
+.site.narrow .s-announcement .spark{display:none}
 .site.narrow .s-hero h1{font-size:44px}
+/* ---- Accessibility ---- */
+.site{position:relative}
+.site .skip{position:absolute;left:12px;top:12px;z-index:30;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;text-decoration:none}
+.site .skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;padding:0;overflow:hidden;white-space:nowrap}
+.site main:focus{outline:none}
+.site :is(a,button,input,textarea,select,summary):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.site :is(.btn,.call-btn,.float-call,.langs a,.a11y-btn):focus-visible{outline-color:var(--text)}
+.site.text-large,.site.text-larger,.site.a11y-large{zoom:calc(var(--z,1) * var(--zv,1))}
+.site.text-large{--z:1.1}.site.text-larger{--z:1.22}.site.a11y-large{--zv:1.18}
+/* !important: the theme colours are set inline on .site */
+.site.a11y-contrast{--bg:#fff!important;--surface:#fff!important;--soft:#f1f1f1!important;--text:#000!important;--muted:#1a1a1a!important;--line:#000!important;--accent:#0b4f8a!important;--on-accent:#fff!important}
+.site.a11y-contrast a:not(.btn):not(.call-btn):not(.float-call):not(.logo){text-decoration:underline}
+.site.a11y-contrast .hero-overlay{background:rgba(0,0,0,.74)}
+.site.a11y-contrast :is(.item,.quote,.product,.contact-card,.site-form){border:2px solid #000}
+.site.a11y-contrast .item{padding:10px 14px;border-radius:8px}
+.site.a11y-still *,.site.a11y-still *::before,.site.a11y-still *::after{animation:none!important;transition:none!important}
+.site.a11y-still .s>.wrap{opacity:1!important;transform:none!important}
+.site.a11y-still .s-announcement p{padding-left:0!important;white-space:normal!important}
+@media (prefers-reduced-motion:reduce){
+ .site *,.site *::before,.site *::after{animation:none!important;transition:none!important}
+ .site.reveal .s>.wrap{opacity:1!important;transform:none!important}
+ .site .s-announcement p{padding-left:0!important;white-space:normal!important}
+}
+.site .a11y{position:sticky;bottom:20px;float:left;margin:-70px 0 20px 20px;z-index:6}
+.site .a11y-btn{width:52px;height:52px;border-radius:999px;border:0;background:var(--text);color:var(--bg);font:700 18px var(--bfont);cursor:pointer;box-shadow:0 10px 26px -10px rgba(0,0,0,.5)}
+.site .a11y-panel{position:absolute;bottom:64px;left:0;width:230px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 18px 40px -18px rgba(0,0,0,.4);display:grid;gap:6px}
+.site .a11y-panel[hidden]{display:none}
+.site .a11y-panel p{margin:0 0 4px;font-size:14px;font-weight:600}
+.site .a11y-panel button{min-height:44px;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:500 15px var(--bfont);cursor:pointer}
+.site .a11y-panel button[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
 `;
 
 // Scroll reveals and parallax for the "subtle" and "lively" effects. Runs in the editor (scrollRoot = the
@@ -347,6 +499,26 @@ export function activateAnimations(root, scrollRoot, seen) {
 }
 
 // Contact forms post to the Spoken API; the owner sees messages live in the editor.
+// The visitor accessibility button: bigger text, high contrast, less motion. Remembered on this device.
+export function wireA11y(root) {
+  const site = root?.matches?.(".site") ? root : root?.querySelector(".site");
+  const box = site?.querySelector(".a11y");
+  if (!box) return;
+  const btn = box.querySelector(".a11y-btn"), panel = box.querySelector(".a11y-panel");
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("spoken-a11y") || "{}"); } catch { /* storage unavailable */ }
+  const apply = () => box.querySelectorAll("[data-a11y]").forEach((b) => { const on = !!saved[b.dataset.a11y]; b.setAttribute("aria-pressed", String(on)); site.classList.toggle(`a11y-${b.dataset.a11y}`, on); });
+  apply();
+  btn.addEventListener("click", () => { const open = panel.hidden; panel.hidden = !open; btn.setAttribute("aria-expanded", String(open)); if (open) panel.querySelector("button")?.focus(); });
+  box.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { panel.hidden = true; btn.setAttribute("aria-expanded", "false"); btn.focus(); } });
+  panel.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-a11y]"); if (!b) return;
+    saved[b.dataset.a11y] = !saved[b.dataset.a11y];
+    try { localStorage.setItem("spoken-a11y", JSON.stringify(saved)); } catch { /* storage unavailable */ }
+    apply();
+  });
+}
+
 export function wireForms(root, apiBase = "") {
   root?.querySelectorAll("form.site-form").forEach((f) => f.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -362,11 +534,65 @@ export function wireForms(root, apiBase = "") {
   }));
 }
 
-export function renderDocument(site) {
+// "9am – 5pm" -> ["09:00", "17:00"]; anything it can't read (e.g. "By appointment") -> null.
+function parseHours(v) {
+  const m = String(v || "").toLowerCase().match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?\s*(?:–|—|-|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?/);
+  if (!m) return null;
+  // With no am/pm, opening is morning (12 = noon) and closing is afternoon/evening: "9 to 5" = 09:00–17:00.
+  const to24 = (h, min, ap) => { const x = (Number(h) % 12) + (ap.replace(/\./g, "") === "pm" ? 12 : 0); return x > 23 || Number(min || 0) > 59 ? null : `${String(x).padStart(2, "0")}:${min || "00"}`; };
+  const opens = to24(m[1], m[2], m[3] || (Number(m[1]) === 12 ? "pm" : "am"));
+  const closes = to24(m[4], m[5], m[6] || "pm");
+  return opens && closes ? [opens, closes] : null;
+}
+
+// What search engines and link previews read: description, social card, and a LocalBusiness record
+// (name, address, phone, hours) so the business can show up properly in Google Search and Maps.
+export function seoHead(site) {
   const b = site.business;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(b.name)}</title><meta name="description" content="${esc(b.tagline || `${b.type} in ${b.city}`)}">
+  const origin = site.published?.url ? new URL(site.published.url).origin : "";
+  const abs = (u) => (!u ? "" : /^https?:/.test(u) ? u : origin + u);
+  const hero = site.sections.find((s) => s.type === "hero");
+  const image = abs(photo(hero?.poster || hero?.image, 1200));
+  const place = [b.type, b.city].filter(Boolean).join(" in ");
+  const desc = [b.tagline, place && `${b.name} — ${place}.`].filter(Boolean).join(" ").slice(0, 300);
+  const DAY = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+  const hours = Object.entries(b.hours || {}).map(([d, v]) => [DAY[d], parseHours(v)]).filter(([d, h]) => d && h)
+    .map(([d, [opens, closes]]) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: d, opens, closes }));
+  const menu = site.sections.find((s) => s.type === "menu");
+  const ld = {
+    "@context": "https://schema.org", "@type": "LocalBusiness", name: b.name, description: desc,
+    ...(site.published?.url ? { url: site.published.url } : {}), ...(image ? { image } : {}),
+    ...(b.phone ? { telephone: b.phone } : {}), ...(b.email ? { email: b.email } : {}),
+    ...(b.address || b.city ? { address: { "@type": "PostalAddress", ...(b.address ? { streetAddress: b.address } : {}), ...(b.city ? { addressLocality: b.city } : {}) } } : {}),
+    ...(hours.length ? { openingHoursSpecification: hours } : {}),
+    ...(menu?.items?.length ? { makesOffer: menu.items.slice(0, 20).map((i) => ({ "@type": "Offer", name: i.name, ...(i.description ? { description: i.description } : {}), ...(/\d/.test(i.price) ? { price: String(i.price).match(/\d+(?:\.\d+)?/)[0], priceCurrency: "CAD" } : {}) })) } : {}),
+  };
+  return `<title>${esc(b.name)}${place ? ` · ${esc(place)}` : ""}</title>
+<meta name="description" content="${esc(desc)}"><meta name="robots" content="index,follow">
+${site.published?.url ? `<link rel="canonical" href="${esc(site.published.url)}"><meta property="og:url" content="${esc(site.published.url)}">` : ""}
+<meta property="og:type" content="website"><meta property="og:site_name" content="${esc(b.name)}"><meta property="og:title" content="${esc(b.name)}"><meta property="og:description" content="${esc(desc)}">
+${image ? `<meta property="og:image" content="${esc(image)}"><meta name="twitter:card" content="summary_large_image">` : ""}
+<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`;
+}
+
+// Counts taps on the call and directions buttons of a published page (for "how many people called this week?").
+function trackTaps(slug) {
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest("a");
+    if (!a) return;
+    const kind = a.href.startsWith("tel:") ? "call" : /google\.com\/maps\/dir/.test(a.href) ? "directions" : null;
+    if (kind) navigator.sendBeacon(`/api/track?e=${kind}&s=${encodeURIComponent(slug)}`);
+  }, true);
+}
+
+export function renderDocument(site, lang) {
+  const slug = site.published?.slug || "";
+  const code = lang && site.translations?.[lang] ? lang : "en";
+  const url = site.published?.url;
+  const alts = url && site.translations ? ["en", ...Object.keys(site.translations)].map((c) => `<link rel="alternate" hreflang="${esc(c)}" href="${esc(c === "en" ? url : `${url}?lang=${c}`)}">`).join("") : "";
+  return `<!doctype html><html lang="${esc(code)}" dir="${isRtl(code) ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+${seoHead(code === "en" ? site : translateSite(site, site.translations[code].texts || {}))}${alts}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${FONTS_URL}">
-<style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site)}
-<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(site.published?.slug || "")} || location.pathname.split("/").pop(), "", "pub");</script></body></html>`;
+<style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site, code === "en" ? null : code)}
+<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(slug)} || location.pathname.split("/").pop(), "", "pub");(${wireA11y.toString()})(document.querySelector(".site"));(${trackTaps.toString()})(${JSON.stringify(slug)} || location.pathname.split("/").pop());</script></body></html>`;
 }

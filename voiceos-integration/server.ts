@@ -9,6 +9,7 @@ import { homedir } from "node:os";
 import { join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TOOLS as INITIAL_TOOLS } from "./tools.mjs";
+import { buildGlance } from "./glance.mjs";
 
 // The tool list reloads itself when tools.mjs changes, and VoiceOS is told to re-read it,
 // so new tools work without reconnecting the integration.
@@ -75,6 +76,46 @@ async function callApp(op: string, args: Record<string, unknown>): Promise<Resul
       return { ok: true, message: list.length ? `${r.messages.length} message${r.messages.length === 1 ? "" : "s"}; newest from ${list[0].name}.` : "No messages yet.", site: { messages: list } };
     } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
   }
+  if (op === "stats") {
+    try {
+      const r = await fetch(`${APP_URL}/api/stats`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+      const n = (v: number, w: string) => `${v} ${w}${v === 1 ? "" : "s"}`;
+      const line = (x: { visits: number; calls: number; directions: number }) => `${n(x.visits, "visit")}, ${n(x.calls, "call tap")}, ${n(x.directions, "directions tap")}`;
+      const message = !r.published ? "The site isn't published yet, so there are no visitor stats. Say “publish it” to go live."
+        : `Today: ${line(r.today)}. Last 7 days: ${line(r.last_7_days)}.`;
+      return { ok: true, message, site: { published: !!r.published, today: r.today, last_7_days: r.last_7_days, all_time: r.all_time, by_day: r.by_day } };
+    } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
+  }
+  if (op === "a11y") {
+    try {
+      const r = await fetch(`${APP_URL}/api/accessibility`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+      const c = r.check;
+      const fixes = c.issues.map((s: any, i: number) => `${i + 1}. ${s.title}: ${s.why} (say: “${s.say}”)`).join(" ");
+      return { ok: true, message: `Accessibility ${c.score}/100. ${c.issues.length ? `To fix: ${fixes}` : "Nothing to fix."} Already good: ${c.passed.join("; ")}.`, site: c };
+    } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
+  }
+  if (op === "review") {
+    try {
+      const r = await fetch(`${APP_URL}/api/review`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+      const v = r.review;
+      const tips = v.suggestions.map((s: any, i: number) => `${i + 1}. ${s.title}: ${s.why} (say: “${s.say}”)`).join(" ");
+      return { ok: true, message: `${v.verdict}, ${v.score}/100.${v.good.length ? ` Going well: ${v.good.join(", ")}.` : ""} ${v.suggestions.length ? `Best next steps: ${tips}` : "Nothing important is missing."}`, site: v };
+    } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
+  }
+  if (op === "texts") {
+    try {
+      const r = await fetch(`${APP_URL}/api/texts${args.code ? `?lang=${encodeURIComponent(String(args.code))}` : ""}`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+      if (!r.ok) return { ok: false, message: r.message };
+      return { ok: true, message: r.texts.length ? `${r.texts.length} texts to translate. Translate each one and send them back with spoken_add_language, keeping the keys.` : "Everything is already translated for that language.", site: { texts: r.texts } };
+    } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
+  }
+  if (op === "history") {
+    try {
+      const r = await fetch(`${APP_URL}/api/history?limit=${Number(args.limit) || 10}`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+      const v = r.versions || [];
+      return { ok: true, message: v.length > 1 ? `${v.length - 1} earlier version${v.length === 2 ? "" : "s"}; the oldest shown is from ${String(v[v.length - 1].when).replace(/\.$/, "")}.` : "There are no earlier versions yet.", site: { versions: v } };
+    } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
+  }
   try {
     if (op === "show") {
       const r = await fetch(`${APP_URL}/api/site`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
@@ -92,7 +133,7 @@ async function callApp(op: string, args: Record<string, unknown>): Promise<Resul
     const ops = await import(`${PROJECT_DIR}/lib/ops.mjs`);
     try {
       if (op === "show") { const s = ops.describeSite(store.loadSite()); return { ok: true, message: "Read the site.", site: s }; }
-      const { site, change } = op === "undo" ? store.undo() : op === "publish" ? store.publish(APP_URL) : op === "start_over" ? store.startOver() : store.commit(op, args);
+      const { site, change } = op === "undo" ? store.undo() : op === "go_back" ? store.goBack(args) : op === "publish" ? store.publish(APP_URL) : op === "start_over" ? store.startOver() : store.commit(op, args);
       return { ok: true, message: `${change.summary} (the Spoken web app isn't running, so open it to see the change)`, site: site ? ops.describeSite(site) : { exists: false } };
     } catch (e) {
       return { ok: false, message: (e as Error).message };
@@ -104,7 +145,7 @@ async function callApp(op: string, args: Record<string, unknown>): Promise<Resul
 let queue: Promise<unknown> = Promise.resolve();
 const inOrder = <T>(fn: () => Promise<T>): Promise<T> => { const p = queue.then(fn, fn); queue = p.catch(() => {}); return p; };
 
-const server = new Server({ name: "spoken", version: "0.3.0" }, { capabilities: { tools: { listChanged: true } } });
+const server = new Server({ name: "spoken", version: "0.4.0" }, { capabilities: { tools: { listChanged: true } } });
 
 let reloadTimer: ReturnType<typeof setTimeout> | undefined;
 watch(fileURLToPath(new URL("./tools.mjs", import.meta.url)), () => {
@@ -121,6 +162,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: TOOLS.map(({ name, title, description, inputSchema }) => ({ name, title, description, inputSchema })),
 }));
 
+function glance(tool: { op: string; title: string }, r: Result, args: Record<string, unknown>) {
+  try { return buildGlance({ op: tool.op, title: tool.title, ok: r.ok, message: r.message, site: r.site, change: r.change, args }); }
+  catch { return [{ type: "header", icon: r.ok ? "check" : "x", title: (r.ok ? r.message : "Couldn't do that").slice(0, 59) || "Spoken" }]; }
+}
+
 server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const tool = TOOLS.find((t) => t.name === req.params.name);
   if (!tool) return { content: [{ type: "text", text: JSON.stringify({ ok: false, error: `Unknown tool ${req.params.name}` }) }], isError: true };
@@ -129,8 +175,8 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
     ok: r.ok,
     message: r.message,
     ...(r.site ? { site: r.site } : {}),
-    // VoiceOS draws this as a card in the notch; the model reads the fields above.
-    _voiceos_glance: { blocks: [{ type: "header", title: r.message.slice(0, 80), icon: r.ok ? "globe" : "alert" }] },
+    // VoiceOS draws this as a card in the notch and removes it before the model reads the fields above.
+    _voiceos_glance: { blocks: glance(tool, r, req.params.arguments || {}) },
   };
   return { content: [{ type: "text", text: JSON.stringify(body) }], isError: !r.ok };
 });

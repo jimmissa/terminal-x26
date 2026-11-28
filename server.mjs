@@ -4,10 +4,12 @@ import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage, saveVersion, loadVersion, deleteVersion, versionSummaries, deleteUpload } from "./lib/store.mjs";
+import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage, saveVersion, loadVersion, deleteVersion, versionSummaries, deleteUpload, listChanges, goBack, recordStat, readStats } from "./lib/store.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
 import { showOptions, chooseOption, closeOptions, loadOptions, publicOptions } from "./lib/options.mjs";
-import { renderDocument, THEMES, themeVars, SITE_CSS, FONTS_URL } from "./public/render.mjs";
+import { reviewSite } from "./lib/review.mjs";
+import { checkAccessibility } from "./lib/a11y.mjs";
+import { renderDocument, textsToTranslate, THEMES, themeVars, SITE_CSS, FONTS_URL } from "./public/render.mjs";
 import { renderCheckout, renderOrderPage } from "./public/shop.mjs";
 import { createOrder, listOrders, getOrder, emailHtmlFor } from "./lib/orders.mjs";
 import { slugify } from "./lib/templates.mjs";
@@ -24,6 +26,7 @@ const PORT = Number(process.env.PORT || 4426);
 const lanIp = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === "IPv4" && !i.internal)?.address || "localhost";
 const baseUrl = () => process.env.PUBLIC_URL || `http://${lanIp}:${PORT}`;
 const PUBLIC = path.join(ROOT, "public");
+const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget/i; // not counted as visits
 const TYPES = { ".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".avif": "image/avif", ".html": "text/html; charset=utf-8", ".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
 
 // Live updates: every open editor holds a Server-Sent Events stream. Any change to data/site.json
@@ -57,6 +60,7 @@ function runOp(op, args) {
   if (op === "start_over") return startOver();
   if (op === "load_version") return loadVersion(args?.version);
   if (op === "create_site" && loadSite()) { try { saveVersion(`Autosave: ${loadSite().business.name}`, { auto: true }); } catch { /* ignore */ } }
+  if (op === "go_back") return goBack(args || {});
   if (op === "reset") { reset(); return { site: null, change: { summary: "Cleared the site" } }; }
   if (op === "set_colors") { const cur = loadSite(); args = { ...(args || {}), theme_accent: cur && THEMES[cur.theme]?.accent }; }
   return commit(op, args || {});
@@ -71,8 +75,10 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   try {
     if (req.method === "OPTIONS") return send(res, 204, "");
-    if (!isLocal(req) && (p === "/api/op" || p === "/api/upload" || (p.startsWith("/api/uploads/") && req.method === "DELETE") || p === "/" || ((p === "/api/orders" || p === "/api/messages") && req.method === "GET")))
-      return send(res, 403, p === "/" ? "The editor is only available on the owner's computer. Open the published site link instead." : { ok: false, message: "Editing is only allowed from the owner's computer." }, p === "/" ? "text/plain" : "application/json");
+    // Other devices (visitors' phones) may only use the public routes; everything else is the owner's.
+    const PUBLIC_API = { "GET /api/site": 1, "GET /api/events": 1, "POST /api/messages": 1, "POST /api/orders": 1, "POST /api/track": 1 };
+    if (!isLocal(req) && (p === "/" || (p.startsWith("/api/") && !PUBLIC_API[`${req.method} ${p}`])))
+      return send(res, 403, p === "/" ? "The editor is only available on the owner's computer. Open the published site link instead." : { ok: false, message: "Only the owner's computer can do that." }, p === "/" ? "text/plain" : "application/json");
     if (p === "/api/events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "access-control-allow-origin": "*" });
       res.write(`event: version\ndata: ${JSON.stringify({ version: VERSION })}\n\n`);
@@ -141,6 +147,29 @@ const server = http.createServer(async (req, res) => {
         for (const c of clients) if (c._local) c.write(`event: inbox\ndata: ${JSON.stringify(m)}\n\n`);
         return send(res, 200, { ok: true, message: "Thanks! Your message was sent." });
       } catch (e) { if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message }); throw e; }
+    }
+    if (p === "/api/texts" && req.method === "GET") {
+      const cur = loadSite();
+      if (!cur) return send(res, 200, { ok: false, message: "There's no site yet." });
+      const lang = url.searchParams.get("lang");
+      return send(res, 200, { ok: true, texts: textsToTranslate(cur, lang), languages: Object.keys(cur.translations || {}) });
+    }
+    if (p === "/api/accessibility" && req.method === "GET") return send(res, 200, { ok: true, check: checkAccessibility(loadSite()) });
+    if (p === "/api/review" && req.method === "GET") {
+      const cur = loadSite();
+      const slug = cur ? cur.published?.slug || slugify(cur.business.name) : "";
+      return send(res, 200, { ok: true, review: reviewSite(cur, { stats: cur?.published ? readStats(slug) : null, messages: listMessages().filter((m) => m.site === cur?.business.name), orders: listOrders().filter((o) => o.site === cur?.business.name) }) });
+    }
+    if (p === "/api/history" && req.method === "GET") return send(res, 200, { versions: listChanges(url.searchParams.get("limit")) });
+    // Visitor stats for the published page. Taps on call/directions buttons arrive as beacons from the page.
+    if (p === "/api/track" && req.method === "POST") {
+      if (!BOT.test(req.headers["user-agent"] || "")) recordStat(url.searchParams.get("s"), url.searchParams.get("e"));
+      return send(res, 204, "");
+    }
+    if (p === "/api/stats" && req.method === "GET") {
+      const cur = loadSite();
+      const slug = url.searchParams.get("slug") || cur?.published?.slug || (cur ? slugify(cur.business.name) : "");
+      return send(res, 200, { slug, published: !!cur?.published, ...readStats(slug) });
     }
     if (p === "/api/site") return send(res, 200, { site: loadSite(), summary: describeSite(loadSite()), baseUrl: baseUrl() });
     if (p === "/api/versions") return send(res, 200, { versions: versionSummaries() });
@@ -218,7 +247,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (p.startsWith("/s/")) {
       const site = loadPublished(p.slice(3));
-      return site ? send(res, 200, renderDocument(site), TYPES[".html"]) : send(res, 404, "Not published yet.", "text/plain");
+      if (site && !BOT.test(req.headers["user-agent"] || "")) recordStat(site.published?.slug || p.slice(3), "view");
+      return site ? send(res, 200, renderDocument(site, url.searchParams.get("lang")), TYPES[".html"]) : send(res, 404, "Not published yet.", "text/plain");
     }
     // Static files from public/ ("/" is the editor; "/live" is the same app without the editor chrome).
     const file = p === "/" || p === "/live" ? "index.html" : p.slice(1);
