@@ -864,6 +864,63 @@
       }
     },
     {
+      "name": "spoken_check_accessibility",
+      "title": "Check accessibility",
+      "description": "Check how accessible the Spoken website is for people with low vision, colour blindness, screen readers, keyboard-only use or motion sensitivity: text and button contrast against WCAG AA (4.5:1), photo descriptions, motion, ways to get in touch, the visitor accessibility button. Returns a score, what already passes, and fixes with a sentence to say for each. Use for \"is my site accessible?\", \"can people with poor eyesight read my site?\".",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "spoken_set_accessibility",
+      "title": "Accessibility settings",
+      "description": "Turn on (or off) a button on the Spoken website that lets visitors make text bigger, switch to high contrast and stop motion (remembered on their device), and/or make the site's text larger for everyone. Use for \"make my site more accessible\", \"add an accessibility button\", \"make the text bigger\", \"normal text size\".",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "visitor_controls": {
+            "type": "boolean",
+            "description": "true to show the visitor accessibility button, false to remove it."
+          },
+          "text_size": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "large",
+              "larger"
+            ],
+            "description": "Base text size for everyone."
+          }
+        }
+      }
+    },
+    {
+      "name": "spoken_describe_photo",
+      "title": "Describe a photo",
+      "description": "Set what screen readers say for a photo on the Spoken website (alt text): \"describe the header photo as a fresh sourdough loaf on a wooden table\". Spoken fills in a general description automatically; this replaces it with the owner's words. Write a short, plain description of what the photo shows if the user only says what it is.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "description": "header (default), about, or gallery."
+          },
+          "photo_number": {
+            "type": "number",
+            "description": "For the gallery: which photo, 1 = first."
+          },
+          "description": {
+            "type": "string",
+            "description": "What the photo shows, in one short sentence without \"image of\"."
+          }
+        },
+        "required": [
+          "description"
+        ]
+      }
+    },
+    {
       "name": "spoken_get_texts_to_translate",
       "title": "Get text to translate",
       "description": "Step 1 of adding another language to the Spoken website (\"add a Punjabi version\", \"make the site available in French\", \"update the Spanish version\"). Returns every piece of English text on the site as { key, text }: the owner's own text and the page's fixed labels (keys starting ui:). With code, returns only what that language is still missing. Then translate them yourself and call spoken_add_language.",

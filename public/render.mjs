@@ -11,8 +11,8 @@ export const THEMES = {
   warm:    { label: "Warm",    bg: "#fbf5ee", surface: "#ffffff", text: "#2b211c", muted: "#7a6a5f", accent: "#c2410c", onAccent: "#fff", soft: "#f6e3d3", line: "#ead9c9", hfont: "'Fraunces', Georgia, serif", bfont: "'Inter', system-ui, sans-serif", hweight: 600, radius: "20px", transform: "none", spacing: "-0.02em", overlay: "linear-gradient(180deg, rgba(43,25,15,.25), rgba(43,25,15,.72))" },
   fresh:   { label: "Fresh",   bg: "#f3f7f1", surface: "#ffffff", text: "#1c2b21", muted: "#5d7064", accent: "#2f7d4f", onAccent: "#fff", soft: "#dcebdf", line: "#d3e2d6", hfont: "'DM Serif Display', Georgia, serif", bfont: "'DM Sans', system-ui, sans-serif", hweight: 400, radius: "16px", transform: "none", spacing: "-0.01em", overlay: "linear-gradient(180deg, rgba(16,40,26,.2), rgba(16,40,26,.7))" },
   bold:    { label: "Bold",    bg: "#0d0e12", surface: "#17191f", text: "#f4f4f5", muted: "#a1a1aa", accent: "#facc15", onAccent: "#111", soft: "#1f2128", line: "#2a2d36", hfont: "'Space Grotesk', system-ui, sans-serif", bfont: "'Space Grotesk', system-ui, sans-serif", hweight: 700, radius: "6px", transform: "uppercase", spacing: "-0.03em", overlay: "linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.85))" },
-  elegant: { label: "Elegant", bg: "#faf8f4", surface: "#ffffff", text: "#141414", muted: "#6b6559", accent: "#9c7c3c", onAccent: "#fff", soft: "#f1ebdf", line: "#e5dccb", hfont: "'Playfair Display', Georgia, serif", bfont: "'Lato', system-ui, sans-serif", hweight: 400, radius: "0px", transform: "none", spacing: "0", overlay: "linear-gradient(180deg, rgba(10,10,10,.3), rgba(10,10,10,.75))" },
-  playful: { label: "Playful", bg: "#fff6fa", surface: "#ffffff", text: "#3a2340", muted: "#86698b", accent: "#e8459a", onAccent: "#fff", soft: "#fde0ef", line: "#f6cfe2", hfont: "'Fredoka', system-ui, sans-serif", bfont: "'Nunito', system-ui, sans-serif", hweight: 600, radius: "28px", transform: "none", spacing: "-0.01em", overlay: "linear-gradient(180deg, rgba(90,20,70,.2), rgba(90,20,70,.7))" },
+  elegant: { label: "Elegant", bg: "#faf8f4", surface: "#ffffff", text: "#141414", muted: "#6b6559", accent: "#8b6e35", onAccent: "#fff", soft: "#f1ebdf", line: "#e5dccb", hfont: "'Playfair Display', Georgia, serif", bfont: "'Lato', system-ui, sans-serif", hweight: 400, radius: "0px", transform: "none", spacing: "0", overlay: "linear-gradient(180deg, rgba(10,10,10,.3), rgba(10,10,10,.75))" },
+  playful: { label: "Playful", bg: "#fff6fa", surface: "#ffffff", text: "#3a2340", muted: "#86698b", accent: "#c53b83", onAccent: "#fff", soft: "#fde0ef", line: "#f6cfe2", hfont: "'Fredoka', system-ui, sans-serif", bfont: "'Nunito', system-ui, sans-serif", hweight: 600, radius: "28px", transform: "none", spacing: "-0.01em", overlay: "linear-gradient(180deg, rgba(90,20,70,.2), rgba(90,20,70,.7))" },
   minimal: { label: "Minimal", bg: "#ffffff", surface: "#f7f7f8", text: "#111827", muted: "#6b7280", accent: "#111827", onAccent: "#fff", soft: "#f3f4f6", line: "#e5e7eb", hfont: "'Inter', system-ui, sans-serif", bfont: "'Inter', system-ui, sans-serif", hweight: 800, radius: "12px", transform: "none", spacing: "-0.04em", overlay: "linear-gradient(180deg, rgba(0,0,0,.2), rgba(0,0,0,.7))" },
   ocean:   { label: "Ocean",   bg: "#f2f7fb", surface: "#ffffff", text: "#0f2437", muted: "#557086", accent: "#0e7490", onAccent: "#fff", soft: "#dbeef5", line: "#d3e3ec", hfont: "'Manrope', system-ui, sans-serif", bfont: "'Manrope', system-ui, sans-serif", hweight: 800, radius: "18px", transform: "none", spacing: "-0.03em", overlay: "linear-gradient(180deg, rgba(8,30,48,.25), rgba(8,30,48,.75))" },
 };
@@ -61,7 +61,7 @@ function section(s, site) {
     case "announcement": return `<section ${attrs}><div class="wrap"><p><span class="spark" aria-hidden="true">✦</span>${esc(s.text)}<span class="spark" aria-hidden="true">✦</span></p></div></section>`;
     case "about": return `<section ${attrs}><div class="wrap about-grid">
       <div class="about-text"><p class="eyebrow">About</p><h2>${esc(s.heading)}</h2><div class="body">${paras(s.body)}</div></div>
-      ${s.image ? `<div class="about-img"><img src="${photo(s.image, 1000)}" alt=""></div>` : ""}
+      ${s.image ? `<div class="about-img"><img src="${photo(s.image, 1000)}" alt="${esc(site.altText?.[s.image] || "")}"></div>` : ""}
       </div></section>`;
     case "menu": return `<section ${attrs}><div class="wrap">
       <div class="head"><h2>${esc(s.heading)}</h2>${s.subheading ? `<p class="sub">${esc(s.subheading)}</p>` : ""}</div>
@@ -69,7 +69,7 @@ function section(s, site) {
       </div></section>`;
     case "gallery": return `<section ${attrs}><div class="wrap">
       <div class="head"><h2>${esc(s.heading)}</h2></div>
-      <div class="gal n${Math.min((s.images || []).length, 6)}">${(s.images || []).slice(0, 6).map((id, k) => `<div class="g g${k}" style="--i:${k}"><img src="${photo(id, 900)}" alt="" loading="lazy"></div>`).join("")}</div>
+      <div class="gal n${Math.min((s.images || []).length, 6)}">${(s.images || []).slice(0, 6).map((id, k) => `<div class="g g${k}" style="--i:${k}"><img src="${photo(id, 900)}" alt="${esc(site.altText?.[id] || "")}" loading="lazy"></div>`).join("")}</div>
       </div></section>`;
     case "testimonials": return `<section ${attrs}><div class="wrap">
       <div class="head"><h2>${esc(s.heading)}</h2></div>
@@ -225,10 +225,13 @@ function renderBodyIn(site, lang) {
     .filter((l) => !seenNav.has(l.label) && seenNav.add(l.label)).slice(0, 6)
     .map((l) => `<a href="#${l.type}">${esc(l.label)}</a>`).join("");
   const cta = site.sections.find((s) => s.type === "hero")?.button;
-  return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}" style="${themeVars(site.theme, site.colors)}"${lang ? ` lang="${esc(lang)}" dir="${isRtl(lang) ? "rtl" : "ltr"}"` : ""}>
-  <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${languageSwitch(site, lang)}${cta && ctaHref(site) ? `<a class="btn small" href="${ctaHref(site)}">${esc(cta)}</a>` : ""}</div></header>
-  ${site.sections.filter((s) => !bannerExpired(s)).map((s) => section(s, site)).join("\n")}
+  const acc = site.accessibility || {};
+  return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}${acc.text && acc.text !== "normal" ? ` text-${esc(acc.text)}` : ""}" style="${themeVars(site.theme, site.colors)}"${lang ? ` lang="${esc(lang)}" dir="${isRtl(lang) ? "rtl" : "ltr"}"` : ""}>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav aria-label="Sections">${navLinks}</nav>${languageSwitch(site, lang)}${cta && ctaHref(site) ? `<a class="btn small" href="${ctaHref(site)}">${esc(cta)}</a>` : ""}</div></header>
+  <main id="main" tabindex="-1">${site.sections.filter((s) => !bannerExpired(s)).map((s) => section(s, site)).join("\n")}</main>
   ${site.sections.some((s) => s.type === "call") && b.phone ? `<a class="float-call" href="tel:${esc(b.phone.replace(/[^+\d]/g, ""))}">📞 Call now</a>` : ""}
+  ${acc.toolbar ? `<div class="a11y"><div class="a11y-panel" id="a11y-panel" hidden><p>Make this page easier to read</p><button type="button" data-a11y="large" aria-pressed="false">Bigger text</button><button type="button" data-a11y="contrast" aria-pressed="false">High contrast</button><button type="button" data-a11y="still" aria-pressed="false">Less motion</button></div><button type="button" class="a11y-btn" aria-expanded="false" aria-controls="a11y-panel" aria-label="Accessibility options"><span aria-hidden="true">Aa</span></button></div>` : ""}
   <footer class="foot"><div class="wrap foot-inner"><span class="logo">${esc(b.name)}</span>${b.address ? `<span>${esc(b.address)}</span>` : ""}<span>© ${new Date().getFullYear()} · Built by voice</span></div></footer>
 </div>`;
 }
@@ -403,6 +406,36 @@ ${SHOP_CSS}
 .site.narrow .s-announcement{padding:10px 0;font-size:14px}
 .site.narrow .s-announcement .spark{display:none}
 .site.narrow .s-hero h1{font-size:44px}
+/* ---- Accessibility ---- */
+.site{position:relative}
+.site .skip{position:absolute;left:12px;top:-80px;z-index:30;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;text-decoration:none}
+.site .skip:focus{top:12px}
+.site main:focus{outline:none}
+.site :is(a,button,input,textarea,select,summary):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.site :is(.btn,.call-btn,.float-call,.langs a,.a11y-btn):focus-visible{outline-color:var(--text)}
+.site.text-large,.site.text-larger,.site.a11y-large{zoom:calc(var(--z,1) * var(--zv,1))}
+.site.text-large{--z:1.1}.site.text-larger{--z:1.22}.site.a11y-large{--zv:1.18}
+/* !important: the theme colours are set inline on .site */
+.site.a11y-contrast{--bg:#fff!important;--surface:#fff!important;--soft:#f1f1f1!important;--text:#000!important;--muted:#1a1a1a!important;--line:#000!important;--accent:#0b4f8a!important;--on-accent:#fff!important}
+.site.a11y-contrast a:not(.btn):not(.call-btn):not(.float-call):not(.logo){text-decoration:underline}
+.site.a11y-contrast .hero-overlay{background:rgba(0,0,0,.74)}
+.site.a11y-contrast :is(.item,.quote,.product,.contact-card,.site-form){border:2px solid #000}
+.site.a11y-contrast .item{padding:10px 14px;border-radius:8px}
+.site.a11y-still *,.site.a11y-still *::before,.site.a11y-still *::after{animation:none!important;transition:none!important}
+.site.a11y-still .s>.wrap{opacity:1!important;transform:none!important}
+.site.a11y-still .s-announcement p{padding-left:0!important;white-space:normal!important}
+@media (prefers-reduced-motion:reduce){
+ .site *,.site *::before,.site *::after{animation:none!important;transition:none!important}
+ .site.reveal .s>.wrap{opacity:1!important;transform:none!important}
+ .site .s-announcement p{padding-left:0!important;white-space:normal!important}
+}
+.site .a11y{position:sticky;bottom:20px;float:left;margin:-70px 0 20px 20px;z-index:6}
+.site .a11y-btn{width:52px;height:52px;border-radius:999px;border:0;background:var(--text);color:var(--bg);font:700 18px var(--bfont);cursor:pointer;box-shadow:0 10px 26px -10px rgba(0,0,0,.5)}
+.site .a11y-panel{position:absolute;bottom:64px;left:0;width:230px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 18px 40px -18px rgba(0,0,0,.4);display:grid;gap:6px}
+.site .a11y-panel[hidden]{display:none}
+.site .a11y-panel p{margin:0 0 4px;font-size:14px;font-weight:600}
+.site .a11y-panel button{min-height:44px;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:500 15px var(--bfont);cursor:pointer}
+.site .a11y-panel button[aria-pressed="true"]{background:var(--text);color:var(--bg);border-color:var(--text)}
 `;
 
 // Scroll reveals and parallax for the "subtle" and "lively" effects. Runs in the editor (scrollRoot = the
@@ -430,6 +463,26 @@ export function activateAnimations(root, scrollRoot, seen) {
 }
 
 // Contact forms post to the Spoken API; the owner sees messages live in the editor.
+// The visitor accessibility button: bigger text, high contrast, less motion. Remembered on this device.
+export function wireA11y(root) {
+  const site = root?.matches?.(".site") ? root : root?.querySelector(".site");
+  const box = site?.querySelector(".a11y");
+  if (!box) return;
+  const btn = box.querySelector(".a11y-btn"), panel = box.querySelector(".a11y-panel");
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("spoken-a11y") || "{}"); } catch { /* storage unavailable */ }
+  const apply = () => box.querySelectorAll("[data-a11y]").forEach((b) => { const on = !!saved[b.dataset.a11y]; b.setAttribute("aria-pressed", String(on)); site.classList.toggle(`a11y-${b.dataset.a11y}`, on); });
+  apply();
+  btn.addEventListener("click", () => { const open = panel.hidden; panel.hidden = !open; btn.setAttribute("aria-expanded", String(open)); if (open) panel.querySelector("button")?.focus(); });
+  box.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) { panel.hidden = true; btn.setAttribute("aria-expanded", "false"); btn.focus(); } });
+  panel.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-a11y]"); if (!b) return;
+    saved[b.dataset.a11y] = !saved[b.dataset.a11y];
+    try { localStorage.setItem("spoken-a11y", JSON.stringify(saved)); } catch { /* storage unavailable */ }
+    apply();
+  });
+}
+
 export function wireForms(root, apiBase = "") {
   root?.querySelectorAll("form.site-form").forEach((f) => f.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -505,5 +558,5 @@ export function renderDocument(site, lang) {
 ${seoHead(code === "en" ? site : translateSite(site, site.translations[code].texts || {}))}${alts}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${FONTS_URL}">
 <style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site, code === "en" ? null : code)}
-<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(slug)} || location.pathname.split("/").pop(), "", "pub");(${trackTaps.toString()})(${JSON.stringify(slug)} || location.pathname.split("/").pop());</script></body></html>`;
+<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(slug)} || location.pathname.split("/").pop(), "", "pub");(${wireA11y.toString()})(document.querySelector(".site"));(${trackTaps.toString()})(${JSON.stringify(slug)} || location.pathname.split("/").pop());</script></body></html>`;
 }

@@ -7,6 +7,7 @@ import path from "node:path";
 import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, listMessages, addMessage, saveVersion, loadVersion, deleteVersion, versionSummaries, deleteUpload, listChanges, goBack, recordStat, readStats } from "./lib/store.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
 import { reviewSite } from "./lib/review.mjs";
+import { checkAccessibility } from "./lib/a11y.mjs";
 import { renderDocument, textsToTranslate, THEMES, themeVars, SITE_CSS, FONTS_URL } from "./public/render.mjs";
 import { renderCheckout, renderOrderPage } from "./public/shop.mjs";
 import { createOrder, listOrders, getOrder, emailHtmlFor } from "./lib/orders.mjs";
@@ -148,6 +149,7 @@ const server = http.createServer(async (req, res) => {
       const lang = url.searchParams.get("lang");
       return send(res, 200, { ok: true, texts: textsToTranslate(cur, lang), languages: Object.keys(cur.translations || {}) });
     }
+    if (p === "/api/accessibility" && req.method === "GET") return send(res, 200, { ok: true, check: checkAccessibility(loadSite()) });
     if (p === "/api/review" && req.method === "GET") {
       const cur = loadSite();
       const slug = cur ? cur.published?.slug || slugify(cur.business.name) : "";

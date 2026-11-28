@@ -28,7 +28,7 @@ const ago = (iso) => {
 };
 
 // Which glyph suits each kind of edit.
-const OP_ICON = { create_site: "sparkle", start_over: "x", add_section: "list", remove_section: "x", edit_section: "note", set_items: "list", edit_item: "note", adjust_prices: "dollar", set_theme: "sparkle", set_colors: "sparkle", set_animation: "bolt", set_scene: "plane", move_section: "list", set_image: "file", photo_file: "file", video_file: "file", set_video: "file", add_product: "dollar", edit_product: "dollar", update_business: "home", set_hours: "clock", undo: "clock", go_back: "clock", publish: "globe", add_language: "globe", remove_language: "globe", save_version: "folder", load_version: "folder", delete_version: "folder" };
+const OP_ICON = { describe_photo: "file", set_accessibility: "heart", create_site: "sparkle", start_over: "x", add_section: "list", remove_section: "x", edit_section: "note", set_items: "list", edit_item: "note", adjust_prices: "dollar", set_theme: "sparkle", set_colors: "sparkle", set_animation: "bolt", set_scene: "plane", move_section: "list", set_image: "file", photo_file: "file", video_file: "file", set_video: "file", add_product: "dollar", edit_product: "dollar", update_business: "home", set_hours: "clock", undo: "clock", go_back: "clock", publish: "globe", add_language: "globe", remove_language: "globe", save_version: "folder", load_version: "folder", delete_version: "folder" };
 
 // Splits a long summary into a short title and the rest, so nothing important is cut off.
 function summaryBlocks(g, title, message, trailing) {
@@ -90,6 +90,12 @@ export function buildGlance({ op, title, ok, message, site, change, args = {} })
     case "review": {
       const r = site || {};
       return [header("sparkle", "Website check", r.score !== undefined ? `${r.score}/100` : ""), ...(r.score !== undefined ? [{ type: "progress", style: "bar", value: r.score, max: 100, label: cut(r.verdict || "Readiness", 60), tone: r.score >= 75 ? "good" : r.score >= 45 ? "neutral" : "bad" }] : []), list((r.suggestions || []).map((s) => row(s.title, s.why, "", "sparkle")), "Next best additions")];
+    }
+    case "a11y": {
+      const c = site || {};
+      const tone = c.score >= 85 ? "good" : c.score >= 60 ? "neutral" : "bad";
+      const issues = (c.issues || []).map((x) => row(x.title, x.why, "", "x"));
+      return [header("heart", "Accessibility check", c.score !== undefined ? `${c.score}/100` : ""), ...(c.colors ? [{ type: "stats", items: [stat("Text contrast", `${c.colors.text}:1`, "", c.colors.text >= 4.5 ? "good" : "bad"), stat("Buttons", `${c.colors.buttons}:1`, "", c.colors.buttons >= 4.5 ? "good" : "bad"), stat("Small text", `${c.colors.small_text}:1`, "", c.colors.small_text >= 4.5 ? "good" : "bad")] }] : [{ type: "progress", value: c.score || 0, max: 100, tone }]), list(issues.length ? issues : [row("Nothing to fix", (c.passed || []).slice(0, 2).join(". "), "", "check")], issues.length ? "To fix" : "All good")];
     }
     case "adjust_prices": {
       const d = change?.details;

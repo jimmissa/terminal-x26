@@ -24,7 +24,7 @@ If you change `voiceos-integration/tools.mjs`, run `node build-manifest.mjs` and
 ## How it works
 
 ```
-VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.ts (MCP, 36 tools)
+VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.ts (MCP, 39 tools)
                                               │ POST /api/op
                                               ▼
                                     server.mjs ── lib/ops.mjs (every edit) ── data/site.json (+ history for undo)
@@ -46,6 +46,7 @@ VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.t
   - **Google-ready pages**: every published page gets a search description, a link-preview card (title, description, header photo) and a schema.org LocalBusiness record with address, phone, opening hours and menu prices, so it can show up properly in Google Search and Maps.
   - **Other languages**: "add a Punjabi version" (`spoken_get_texts_to_translate` → VoiceOS translates → `spoken_add_language`). Visitors switch in the menu bar (`?lang=pa`); Arabic, Urdu, Persian and Hebrew display right-to-left.
   - **Website check**: "how's my website looking? what should I add next?" (`spoken_review_site`): a score out of 100 and the three changes that would help most, each with a sentence to say.
+- Accessibility (`lib/a11y.mjs`): "is my site accessible?" (`spoken_check_accessibility`) measures text, small-text and button contrast against WCAG AA and checks photo descriptions, motion and ways to get in touch. "Turn on the accessibility button" / "make the text bigger" (`spoken_set_accessibility`) adds a button where visitors choose bigger text, high contrast or less motion (remembered on their device). Every photo gets a description automatically; "describe the header photo as…" (`spoken_describe_photo`) uses the owner's words. Pages have a skip link, a main landmark, visible keyboard focus, and stop animating for visitors who ask their device for less motion. The Elegant and Playful accents are slightly darker so button text passes 4.5:1.
 - VoiceOS cards (`voiceos-integration/glance.mjs`): every tool returns a result card in VoiceOS's format (stats with a 7-day chart, before → after prices, orders, messages, recent changes, the live link), checked against VoiceOS's limits by `checkGlance`. Confirmation cards appear before building a new site, starting over, publishing and removing a language; build the manifest with `SPOKEN_NO_CONFIRM=1` to leave them out.
 - VoiceOS's own AI writes the copy and fills the tool arguments, so Spoken needs no LLM API key.
 

@@ -86,6 +86,14 @@ async function callApp(op: string, args: Record<string, unknown>): Promise<Resul
       return { ok: true, message, site: { published: !!r.published, today: r.today, last_7_days: r.last_7_days, all_time: r.all_time, by_day: r.by_day } };
     } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
   }
+  if (op === "a11y") {
+    try {
+      const r = await fetch(`${APP_URL}/api/accessibility`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+      const c = r.check;
+      const fixes = c.issues.map((s: any, i: number) => `${i + 1}. ${s.title}: ${s.why} (say: “${s.say}”)`).join(" ");
+      return { ok: true, message: `Accessibility ${c.score}/100. ${c.issues.length ? `To fix: ${fixes}` : "Nothing to fix."} Already good: ${c.passed.join("; ")}.`, site: c };
+    } catch { return { ok: false, message: "Couldn't reach the Spoken web app." }; }
+  }
   if (op === "review") {
     try {
       const r = await fetch(`${APP_URL}/api/review`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());

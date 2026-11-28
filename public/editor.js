@@ -1,5 +1,5 @@
 // Live editor: listens for site changes from the server and redraws the preview instantly.
-import { renderBody, SITE_CSS, FONTS_URL, THEMES, activateAnimations, wireForms, wireShop } from "/render.mjs";
+import { renderBody, SITE_CSS, FONTS_URL, THEMES, activateAnimations, wireForms, wireShop, wireA11y } from "/render.mjs";
 
 const $ = (id) => document.getElementById(id);
 const LIVE_ONLY = location.pathname === "/live";
@@ -37,6 +37,7 @@ function draw() {
   $("tips").innerHTML = top.map((t) => `<div class="tip">“${t}”</div>`).join("");
   $("moreTips").innerHTML = more.map((t) => `<div class="tip">“${t}”</div>`).join("");
   wireForms(root);
+  wireA11y(root);
   if (root) {
     wireShop(root, site.published?.slug || slug(site.business.name));
     // In the editor, open checkout in a new tab so the editor stays put.
