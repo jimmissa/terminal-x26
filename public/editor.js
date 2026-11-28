@@ -72,10 +72,49 @@ function showToast(text, isError = false) {
 }
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+// ---- Your photos: upload, drag onto sections ----
+const PHOTO_SECTIONS = ["hero", "about", "gallery"];
+async function loadUploads() { drawUploads((await fetch("/api/uploads").then((r) => r.json())).uploads); }
+function drawUploads(list) {
+  $("photos").innerHTML = list.slice().reverse().map((u) => `<img src="${u.url}" title="${escapeHtml(u.name)}" draggable="true" data-url="${u.url}">`).join("");
+}
+async function upload(file, sectionType) {
+  if (!file.type.startsWith("image/")) return showToast("That isn't an image.", true);
+  $("drop").classList.add("uploading");
+  const q = sectionType ? `?section=${sectionType}` : "";
+  const r = await fetch(`/api/upload${q}`, { method: "POST", headers: { "content-type": file.type, "x-filename": encodeURIComponent(file.name) }, body: file }).then((r) => r.json());
+  $("drop").classList.remove("uploading");
+  if (!r.ok) return showToast(r.message, true);
+  if (!sectionType) showToast(`${r.message} — say “put my photo in the header”`);
+}
+$("fileIn").onchange = (e) => [...e.target.files].forEach((f) => upload(f));
+$("drop").addEventListener("dragover", (e) => { e.preventDefault(); $("drop").classList.add("over"); });
+$("drop").addEventListener("dragleave", () => $("drop").classList.remove("over"));
+$("drop").addEventListener("drop", (e) => { e.preventDefault(); $("drop").classList.remove("over"); [...e.dataTransfer.files].forEach((f) => upload(f)); });
+$("photos").addEventListener("dragstart", (e) => { if (e.target.dataset.url) e.dataTransfer.setData("text/x-spoken-photo", e.target.dataset.url); });
+
+const targetSection = (e) => { const el = e.target.closest?.("[data-section]"); return el && PHOTO_SECTIONS.includes(el.id) ? el : null; };
+let lastTarget = null;
+const setTarget = (el) => { if (lastTarget && lastTarget !== el) lastTarget.classList.remove("drop-target"); if (el) el.classList.add("drop-target"); lastTarget = el; };
+$("viewport").addEventListener("dragover", (e) => { const el = targetSection(e); if (el) { e.preventDefault(); setTarget(el); } else setTarget(null); });
+$("viewport").addEventListener("dragleave", (e) => { if (!$("viewport").contains(e.relatedTarget)) setTarget(null); });
+$("viewport").addEventListener("drop", (e) => {
+  const el = targetSection(e); setTarget(null);
+  if (!el) return;
+  e.preventDefault();
+  const url = e.dataTransfer.getData("text/x-spoken-photo");
+  if (url) op("set_image", { section: el.dataset.section, photo: url });
+  else [...e.dataTransfer.files].slice(0, el.id === "gallery" ? 6 : 1).forEach((f) => upload(f, el.dataset.section));
+});
+// Keep the browser from opening a photo dropped anywhere else.
+window.addEventListener("dragover", (e) => e.preventDefault());
+window.addEventListener("drop", (e) => e.preventDefault());
+
 function connect() {
   const es = new EventSource("/api/events");
   es.onopen = () => { $("dot").className = "dot on"; $("statusText").textContent = "Live · listening for VoiceOS"; };
   es.onerror = () => { $("dot").className = "dot off"; $("statusText").textContent = "Reconnecting…"; };
+  es.addEventListener("uploads", (e) => drawUploads(JSON.parse(e.data).uploads));
   es.onmessage = (e) => {
     const { site: next } = JSON.parse(e.data);
     site = next;
@@ -99,3 +138,4 @@ $("undoBtn").onclick = () => op("undo");
 $("resetBtn").onclick = () => site && op("start_over");
 $("publishBtn").onclick = () => site && op("publish");
 connect();
+loadUploads();

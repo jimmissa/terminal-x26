@@ -12,7 +12,7 @@ export const THEMES = {
   ocean:   { label: "Ocean",   bg: "#f2f7fb", surface: "#ffffff", text: "#0f2437", muted: "#557086", accent: "#0e7490", onAccent: "#fff", soft: "#dbeef5", line: "#d3e3ec", hfont: "'Manrope', system-ui, sans-serif", bfont: "'Manrope', system-ui, sans-serif", hweight: 800, radius: "18px", transform: "none", spacing: "-0.03em", overlay: "linear-gradient(180deg, rgba(8,30,48,.25), rgba(8,30,48,.75))" },
 };
 
-const photo = (id, w = 1600) => !id ? "" : /^https?:/.test(id) ? id : `https://images.unsplash.com/photo-${id}?w=${w}&q=80&auto=format&fit=crop`;
+const photo = (id, w = 1600) => !id ? "" : /^(https?:|\/)/.test(id) ? id : `https://images.unsplash.com/photo-${id}?w=${w}&q=80&auto=format&fit=crop`;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const paras = (s) => esc(s).split(/\n{2,}|\n/).map((p) => `<p>${p}</p>`).join("");
 const DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"], ["sun", "Sunday"]];

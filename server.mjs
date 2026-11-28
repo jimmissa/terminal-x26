@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ROOT, DATA, loadSite, commit, undo, publish, loadPublished, reset, startOver } from "./lib/store.mjs";
+import { ROOT, DATA, UPLOADS, loadSite, commit, undo, publish, loadPublished, reset, startOver, saveUpload, listUploads, addPhotoFromFile } from "./lib/store.mjs";
 import { OpError, describeSite } from "./lib/ops.mjs";
 import { renderDocument } from "./public/render.mjs";
 
@@ -12,7 +12,7 @@ const PORT = Number(process.env.PORT || 4426);
 const lanIp = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === "IPv4" && !i.internal)?.address || "localhost";
 const baseUrl = () => process.env.PUBLIC_URL || `http://${lanIp}:${PORT}`;
 const PUBLIC = path.join(ROOT, "public");
-const TYPES = { ".html": "text/html; charset=utf-8", ".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
+const TYPES = { ".jpg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".avif": "image/avif", ".html": "text/html; charset=utf-8", ".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
 
 // Live updates: every open editor holds a Server-Sent Events stream. Any change to data/site.json
 // (from this server or from the VoiceOS integration writing the file directly) is pushed to all of them.
@@ -39,6 +39,7 @@ function runOp(op, args) {
   if (op === "undo") return undo();
   if (op === "publish") return publish(baseUrl());
   if (op === "start_over") return startOver();
+  if (op === "photo_file") { const r = addPhotoFromFile(args); for (const c of clients) c.write(`event: uploads\ndata: ${JSON.stringify({ uploads: listUploads() })}\n\n`); return r; }
   if (op === "reset") { reset(); return { site: null, change: { summary: "Cleared the site" } }; }
   return commit(op, args || {});
 }
@@ -54,6 +55,23 @@ const server = http.createServer(async (req, res) => {
       clients.add(res);
       req.on("close", () => clients.delete(res));
       return;
+    }
+    if (p === "/api/uploads") return send(res, 200, { uploads: listUploads() });
+    if (p === "/api/upload" && req.method === "POST") {
+      const chunks = []; let size = 0;
+      for await (const c of req) { size += c.length; if (size > 30e6) return send(res, 413, { ok: false, message: "That photo is over 30 MB." }); chunks.push(c); }
+      try {
+        const up = saveUpload(Buffer.concat(chunks), decodeURIComponent(req.headers["x-filename"] || "photo.jpg"), req.headers["content-type"] || "");
+        for (const r of clients) r.write(`event: uploads\ndata: ${JSON.stringify({ uploads: listUploads() })}\n\n`);
+        // Optionally place it straight away: ?section=hero|about|gallery
+        const section = url.searchParams.get("section");
+        if (section) { const { change } = commit("set_image", { section, photo: up.url }); broadcast(); return send(res, 200, { ok: true, upload: up, message: change.summary }); }
+        return send(res, 200, { ok: true, upload: up, message: `Saved “${up.name}” to your photos` });
+      } catch (e) { if (e instanceof OpError) return send(res, 200, { ok: false, message: e.message }); throw e; }
+    }
+    if (p.startsWith("/uploads/")) {
+      const full = path.join(UPLOADS, path.basename(p));
+      return fs.existsSync(full) ? send(res, 200, fs.readFileSync(full), TYPES[path.extname(full)] || "application/octet-stream") : send(res, 404, "Not found", "text/plain");
     }
     if (p === "/api/site") return send(res, 200, { site: loadSite(), summary: describeSite(loadSite()), baseUrl: baseUrl() });
     if (p === "/api/op" && req.method === "POST") {

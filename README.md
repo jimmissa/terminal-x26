@@ -36,6 +36,7 @@ VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.t
 - `lib/ops.mjs` — all edit operations; loose references ("the menu", "that") resolve to sections.
 - `lib/templates.mjs` — starter content per business type (bakery, cafe, barber, salon, gym, clinic…).
 - `lib/photos.mjs` — 42 hand-checked Unsplash photos, searched by keyword.
+- Own photos: drag onto the header/About/Gallery in the editor, drop on the "Your photos" panel, or say "use the newest photo in my Downloads for the header" (`spoken_add_my_photo`). Stored in `data/uploads/`; iPhone HEIC is converted to JPG with macOS `sips`.
 - `public/render.mjs` — site JSON → HTML; 7 themes (warm, fresh, bold, elegant, playful, minimal, ocean). Shared by the editor and published pages.
 - VoiceOS's own AI writes the copy and fills the tool arguments, so Spoken needs no LLM API key.
 

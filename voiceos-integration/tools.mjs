@@ -100,11 +100,21 @@ export const TOOLS = [
   },
   {
     name: "spoken_set_photo", op: "set_image", title: "Change a photo",
-    description: "Swap the photo in the header or about section, or the gallery photos, on the Spoken website. Available subjects include bakery, bread, croissant, cupcakes, cookies, coffee, cafe, restaurant, pizza, salad, dessert, flowers, garden, salon, hair, barber, gym, fitness, yoga, dental, office, team, shop, cleaning, construction, dog, pets.",
+    description: "Swap the photo in the header or about section, or the gallery photos, on the Spoken website. For the owner's own uploaded photos, pass query \"my photo\" (newest upload) or words from the photo's name. For a file on this Mac, use spoken_add_my_photo. Stock subjects include bakery, bread, croissant, cupcakes, cookies, coffee, cafe, restaurant, pizza, salad, dessert, flowers, garden, salon, hair, barber, gym, fitness, yoga, dental, office, team, shop, cleaning, construction, dog, pets.",
     inputSchema: { type: "object", properties: {
       section: { type: "string", description: "header (default), about, or gallery." },
       query: { type: "string", description: "What the photo should show, e.g. coffee, croissant, flowers." },
     }, required: ["query"] },
+  },
+  {
+    name: "spoken_add_my_photo", op: "photo_file", title: "Use my own photo",
+    description: "Put one of the owner's own photos from this Mac onto the Spoken website (header, about or gallery). Use for \"use the photo I just downloaded\", \"put the newest picture on my desktop in the header\", \"use patio.jpg from Downloads\", or a file the user dropped into this conversation (pass its full path). Without a path, it takes the newest image in the folder, or the newest whose name contains `name`. iPhone HEIC photos are converted automatically.",
+    inputSchema: { type: "object", properties: {
+      path: { type: "string", description: "Full path to the image, if known (e.g. a file the user dragged in)." },
+      folder: { type: "string", enum: ["downloads", "desktop", "pictures"], description: "Where to look when no path is given. Default downloads." },
+      name: { type: "string", description: "Part of the file name to look for, e.g. patio." },
+      section: { type: "string", description: "header (default), about, or gallery." },
+    } },
   },
   {
     name: "spoken_update_business", op: "update_business", title: "Update business details",
