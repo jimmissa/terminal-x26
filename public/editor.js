@@ -83,7 +83,8 @@ function suggestions() {
 const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 function announce(change) {
-  if (!change || change.at === seenChange) return;
+  if (!change) { if (seenChange === null) seenChange = ""; return; } // opened on an empty site: the first change should show
+  if (change.at === seenChange) return;
   const first = seenChange === null;
   seenChange = change.at;
   if (first) return; // don't replay the last change on page load
@@ -318,7 +319,7 @@ fetch("/api/messages").then((r) => r.json()).then((r) => { messages = r.messages
 
 function connect() {
   const es = new EventSource("/api/events");
-  es.onopen = () => { $("dot").className = "dot on"; $("statusText").textContent = "Live · listening for VoiceOS"; };
+  es.onopen = () => { $("dot").className = "dot on"; $("statusText").textContent = "Live · editor connected"; };
   es.onerror = () => { $("dot").className = "dot off"; $("statusText").textContent = "Reconnecting…"; };
   es.addEventListener("version", (e) => {
     const v = JSON.parse(e.data).version;

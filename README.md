@@ -24,7 +24,7 @@ If you change `voiceos-integration/tools.mjs`, run `node build-manifest.mjs` and
 ## How it works
 
 ```
-VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.ts (MCP, 14 tools)
+VoiceOS (speech → tool call) ──stdio──▶ voiceos-integration/server.ts (MCP, 28 tools)
                                               │ POST /api/op
                                               ▼
                                     server.mjs ── lib/ops.mjs (every edit) ── data/site.json (+ history for undo)

@@ -56,7 +56,7 @@ function section(s, site) {
         <p class="eyebrow">${esc([b.type, b.city].filter(Boolean).join(" · "))}</p>
         <h1>${esc(s.heading)}</h1>
         ${s.subheading ? `<p class="lead">${esc(s.subheading)}</p>` : ""}
-        ${s.button ? `<a class="btn" href="#contact">${esc(s.button)}</a>` : ""}
+        ${s.button && ctaHref(site) ? `<a class="btn" href="${ctaHref(site)}">${esc(s.button)}</a>` : ""}
       </div></section>`;
     case "announcement": return `<section ${attrs}><div class="wrap"><p>✦&nbsp; ${esc(s.text)} &nbsp;✦</p></div></section>`;
     case "about": return `<section ${attrs}><div class="wrap about-grid">
@@ -117,12 +117,18 @@ function section(s, site) {
   }
 }
 
+// The header's main button points at the most useful section that exists; hidden if there's none yet.
+function ctaHref(site) {
+  const t = ["shop", "menu", "form", "call", "contact", "map", "hours"].find((x) => site.sections.some((s) => s.type === x));
+  return t ? `#${t}` : "";
+}
+
 export function renderBody(site) {
   const b = site.business;
   const navLinks = site.sections.filter((s) => s.type in NAV).map((s) => `<a href="#${s.type}">${esc(NAV[s.type] || (s.heading && s.heading.length <= 14 ? s.heading : "Menu"))}</a>`).join("");
   const cta = site.sections.find((s) => s.type === "hero")?.button;
   return `<div class="site theme-${esc(site.theme)} anim-${esc(site.animation || "none")}" style="${themeVars(site.theme, site.colors)}">
-  <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${cta ? `<a class="btn small" href="#contact">${esc(cta)}</a>` : ""}</div></header>
+  <header class="nav"><div class="wrap nav-inner"><a class="logo" href="#">${esc(b.name)}</a><nav>${navLinks}</nav>${cta && ctaHref(site) ? `<a class="btn small" href="${ctaHref(site)}">${esc(cta)}</a>` : ""}</div></header>
   ${site.sections.map((s) => section(s, site)).join("\n")}
   ${site.sections.some((s) => s.type === "call") && b.phone ? `<a class="float-call" href="tel:${esc(b.phone.replace(/[^+\d]/g, ""))}">📞 Call now</a>` : ""}
   <footer class="foot"><div class="wrap foot-inner"><span class="logo">${esc(b.name)}</span>${b.address ? `<span>${esc(b.address)}</span>` : ""}<span>© ${new Date().getFullYear()} · Built by voice</span></div></footer>
@@ -313,5 +319,5 @@ export function renderDocument(site) {
 <title>${esc(b.name)}</title><meta name="description" content="${esc(b.tagline || `${b.type} in ${b.city}`)}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="${FONTS_URL}">
 <style>html,body{margin:0;scroll-behavior:smooth}${SITE_CSS}</style></head><body>${renderBody(site)}
-<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(site.published?.slug || "")} || location.pathname.split("/").pop(), "");</script></body></html>`;
+<script>(${activateAnimations.toString()})(document.querySelector(".site"), null, null);(${wireForms.toString()})(document.querySelector(".site"), "");(${wireShop.toString()})(document.querySelector(".site"), ${JSON.stringify(site.published?.slug || "")} || location.pathname.split("/").pop(), "", "pub");</script></body></html>`;
 }

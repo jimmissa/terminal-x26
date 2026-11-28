@@ -20,7 +20,7 @@ export function renderShop(s, attrs) {
 }
 
 // The floating cart; lives inside the .site root. Checkout opens the separate checkout page.
-export function wireShop(root, slug, base = "") {
+export function wireShop(root, slug, base = "", mode = "") {
   if (!root || !root.querySelector(".s-shop")) return;
   const key = `spoken-cart-${slug}`;
   let cart = {};
@@ -38,7 +38,7 @@ export function wireShop(root, slug, base = "") {
     const count = ids.reduce((a, id) => a + cart[id], 0);
     const total = ids.reduce((a, id) => a + cart[id] * products[id].price, 0);
     bar.classList.toggle("show", count > 0);
-    bar.innerHTML = count ? `<span class="cart-ico">🛒</span><span><strong>${count} item${count > 1 ? "s" : ""}</strong> · $${total.toFixed(2)}</span><a class="btn small cart-go" href="${base}/checkout/${slug}?items=${ids.map((id) => `${id}:${cart[id]}`).join(",")}">Checkout →</a><button class="cart-clear" type="button" title="Empty cart">✕</button>` : "";
+    bar.innerHTML = count ? `<span class="cart-ico">🛒</span><span><strong>${count} item${count > 1 ? "s" : ""}</strong> · $${total.toFixed(2)}</span><a class="btn small cart-go" href="${base}/checkout/${slug}?items=${ids.map((id) => `${id}:${cart[id]}`).join(",")}${mode === "pub" ? "&from=pub" : ""}">Checkout →</a><button class="cart-clear" type="button" title="Empty cart">✕</button>` : "";
   };
   root.addEventListener("click", (e) => {
     const add = e.target.closest(".add-cart");
@@ -120,10 +120,10 @@ body{margin:0}.site{min-height:100vh}
 @media (max-width:820px){.co{grid-template-columns:1fr}.co .summary{order:-1}}
 `;
 
-const shell = (site, title, body, fonts, themeVars, siteCss, script = "") => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+const shell = (site, title, body, fonts, themeVars, siteCss, script = "", back = "/live") => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><link rel="stylesheet" href="${fonts}"><style>${siteCss}${PAGE_CSS}</style></head>
 <body><div class="site theme-${esc(site.theme)}" style="${themeVars}">
-<header class="nav"><div class="wrap nav-inner"><a class="logo" href="./">${esc(site.business.name)}</a><span style="color:var(--muted);font-size:14px">🔒 Secure checkout</span></div></header>
+<header class="nav"><div class="wrap nav-inner"><a class="logo" href="${esc(back)}">${esc(site.business.name)}</a><span style="color:var(--muted);font-size:14px">🔒 Secure checkout</span></div></header>
 ${body}</div>${script}</body></html>`;
 
 export function renderCheckout(site, itemsParam, { fonts, themeVars, siteCss, backUrl }) {
@@ -173,7 +173,7 @@ export function renderCheckout(site, itemsParam, { fonts, themeVars, siteCss, ba
     try {
       const r = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
         slug: ${JSON.stringify(site.published?.slug || "")} || location.pathname.split("/").pop(), items: ${JSON.stringify(itemsParam)},
-        name: f.name.value, email: f.email.value, fulfilment: f.fulfilment.value, address: f.address.value,
+        from: new URLSearchParams(location.search).get("from") || "", name: f.name.value, email: f.email.value, fulfilment: f.fulfilment.value, address: f.address.value,
         card: { brand: TEST_CARDS[num], last4: num.slice(-4) } }) }).then((r) => r.json());
       if (!r.ok) throw new Error(r.message);
       try { localStorage.removeItem("spoken-cart-" + location.pathname.split("/").pop()); } catch {}
@@ -181,7 +181,7 @@ export function renderCheckout(site, itemsParam, { fonts, themeVars, siteCss, ba
     } catch (x) { err.textContent = x.message || "Payment failed. Please try again."; btn.disabled = false; btn.textContent = "Pay ${money(t.total)}"; }
   });
   </script>` : "";
-  return shell(site, `Checkout · ${site.business.name}`, body, fonts, themeVars, siteCss, script);
+  return shell(site, `Checkout · ${site.business.name}`, body, fonts, themeVars, siteCss, script, backUrl);
 }
 
 export function renderOrderPage(site, order, { fonts, themeVars, siteCss, backUrl }) {
@@ -193,7 +193,7 @@ export function renderOrderPage(site, order, { fonts, themeVars, siteCss, backUr
     <div class="panel">${rows}<div class="sum"><div><span>Subtotal</span><span>${money(order.subtotal)}</span></div><div><span>HST (13%)</span><span>${money(order.tax)}</span></div><div class="grand"><span>Paid</span><span>${money(order.total)}</span></div></div>
     <p style="color:var(--muted);font-size:14px;margin:14px 0 0">${esc(order.card.brand)} ending in ${esc(order.card.last4)} (test mode) · ${order.fulfilment === "delivery" ? `Delivery to ${esc(order.address)}` : "Pick up in store"}</p></div>
     <p><a class="btn" href="${esc(backUrl)}">Back to ${esc(site.business.name)}</a></p></div>`;
-  return shell(site, `Order ${order.id} · ${site.business.name}`, body, fonts, themeVars, siteCss);
+  return shell(site, `Order ${order.id} · ${site.business.name}`, body, fonts, themeVars, siteCss, "", backUrl);
 }
 
 // Email (inline styles: email clients ignore <style> and CSS variables).
